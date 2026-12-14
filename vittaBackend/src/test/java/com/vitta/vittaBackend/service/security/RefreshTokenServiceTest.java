@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -185,15 +186,38 @@ class RefreshTokenServiceTest {
     }
 
     @Test
-    @DisplayName("A limpeza deve apagar só o que venceu, foi usado ou revogado há mais de 7 dias")
-    void shouldPurgeWithSevenDayRetention() {
+    @DisplayName("Ao emitir um token, deve apagar antes os tokens do usuário vencidos, usados ou revogados há mais de 7 dias")
+    void shouldDeleteUserObsoleteTokensBeforeIssuing() {
         Instant before = Instant.now().minus(Duration.ofDays(7));
 
-        refreshTokenService.purgeObsolete();
+        refreshTokenService.issue(user, SESSION_ID);
 
         ArgumentCaptor<Instant> cutoff = ArgumentCaptor.forClass(Instant.class);
-        verify(refreshTokenRepository).deleteObsolete(cutoff.capture());
+        InOrder inOrder = inOrder(refreshTokenRepository);
+        inOrder.verify(refreshTokenRepository).deleteObsoleteByUser(eq(1), cutoff.capture());
+        inOrder.verify(refreshTokenRepository).save(any(RefreshToken.class));
         assertFalse(cutoff.getValue().isBefore(before));
         assertTrue(cutoff.getValue().isBefore(Instant.now().minus(Duration.ofDays(6))));
+    }
+
+    @Test
+    @DisplayName("A renovação também deve limpar os tokens antigos do usuário")
+    void shouldDeleteUserObsoleteTokensOnRotate() {
+        RefreshToken current = storedToken("refresh-1");
+        when(refreshTokenRepository.markUsed(eq(current.getId()), any(Instant.class))).thenReturn(1);
+
+        refreshTokenService.rotate("refresh-1");
+
+        verify(refreshTokenRepository).deleteObsoleteByUser(eq(1), any(Instant.class));
+    }
+
+    @Test
+    @DisplayName("Renovação recusada não deve limpar tokens")
+    void shouldNotDeleteTokensWhenRotationFails() {
+        RefreshToken current = storedToken("refresh-1");
+        current.setUsedAt(Instant.now().minus(Duration.ofMinutes(5)));
+
+        assertThrows(SessionExpiredException.class, () -> refreshTokenService.rotate("refresh-1"));
+        verify(refreshTokenRepository, never()).deleteObsoleteByUser(any(), any());
     }
 }
