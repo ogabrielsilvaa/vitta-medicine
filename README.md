@@ -1,147 +1,85 @@
-# Vitta API - Backend
-API RESTful desenvolvida como o backend para o aplicativo Vitta, uma solução mobile para gestão pessoal de medicamentos.
+# 💊 Vitta — Gerenciamento de Medicamentos
 
-## 📝 Descrição do Projeto
-O Vitta é um aplicativo mobile projetado para auxiliar usuários no controle de seus tratamentos, medicamentos, horários, e todos os detalhes que o usuário precisa saber para ter certeza que sua saúde está em dia. Esta API é o cérebro por trás do aplicativo, responsável por gerenciar toda a lógica de negócio, persistência de dados e segurança das informações dos usuários.
-A solução foi projetada para trazer praticidade, segurança e confiabilidade no acompanhamento da rotina medicamentosa dos usuários.
+Aplicativo mobile para ajudar **pessoas idosas** a seguir seus tratamentos: o que tomar, quanto e em que horário, com lembretes no celular e histórico das doses tomadas.
 
-## ✨ Funcionalidades Principais
-- 👤 **Gestão de Usuários:** Cadastro, autenticação (via JWT) e gerenciamento do perfil do usuário.
-- 🏠 **Painel Principal (Home):** Um painel central que lista os agendamentos do dia e exibe um calendário interativo. O calendário destaca visualmente os dias com agendamentos, permitindo ao usuário selecionar um dia específico para filtrar e visualizar apenas os compromissos daquela data.
-- 💊 **Gestão de Medicamentos:** CRUD completo que permite aos usuários cadastrarem seus medicamentos pessoais.
-- 🩺 **Gestão de Tratamentos:** Criação e acompanhamento de tratamentos, definindo períodos (data de início e fim), instruções e associando os medicamentos que serão utilizados.
-- ⏰ **Agendamentos Inteligentes:** Geração automática de agendamentos (doses) com base nos períodos e frequências definidos em cada Tratamento, com um sistema de alertas/notificações.
-- 📜 **Histórico de Uso:** Registro de quando o usuário marcou cada dose como "tomada", permitindo um acompanhamento preciso da adesão ao tratamento.
+> [!IMPORTANT]
+> **Refatoração em andamento.** O projeto está passando por uma reestruturação grande na branch `refactor`. Rotas, nomes e estrutura de pastas ainda vão mudar até ela ser concluída.
 
-## 🛠️ Tecnologias Utilizadas
-- Linguagem: Java 21
-- Framework: Spring Boot 3
-- Segurança: Spring Security (com autenticação via JWT)
-- Persistência: Spring Data JPA com Hibernate
-- Validação: Spring Validation (Bean Validation)
-- Banco de Dados (Dev): MySQL
-- Banco de Dados (Prod): PostgreSQL
-- Documentação API: SpringDoc (OpenAPI/Swagger)
-- Build Tool: Maven (ou Gradle)
-- Versionamento: Git & GitHub
+## 📌 Sobre o projeto
 
-## 🚀 Começando
-### Instalação
+Quem toma vários remédios por dia, com horários e durações diferentes, esquece doses, toma em dobro e chega à consulta sem saber dizer o que tomou. O Vitta organiza essa rotina: a pessoa cadastra o tratamento uma vez e o app cuida do resto.
 
-1.  Clone o repositório:
-    ```sh
-    git clone [https://github.com/oj0rel/Vitta_GerenciamentoDeMedicamentos_Backend.git](https://github.com/oj0rel/Vitta_GerenciamentoDeMedicamentos_Backend.git)
-    ```
-2.  Navegue até o diretório do projeto:
-    ```sh
-    cd Vitta_GerenciamentoDeMedicamentos_Backend
-    ```
-3.  Instale as dependências (se usar Maven):
-    ```sh
-    mvn clean install
-    ```
-4.  Configure as variáveis de ambiente (veja a próxima seção).
-5.  Rode a aplicação:
-    ```sh
-    mvn spring-boot:run
-    ```
+O público-alvo guia as decisões de produto:
 
-## ⚙️ Configuração de Ambiente
-Este projeto utiliza **Variáveis de Ambiente** para armazenar informações sensíveis (como senhas de banco de dados e chaves de API). Para executar a aplicação, você precisará configurar as seguintes variáveis:
+- **Interface simples**, com fontes grandes, alto contraste e poucos passos por tarefa.
+- **Lembretes confiáveis**, a funcionalidade mais importante do app.
+- **Mensagens claras**, em português e sem termos técnicos, inclusive nos erros da API.
 
-* `SPRING_DATASOURCE_URL`: A URL de conexão JDBC do seu banco.
-    * *Exemplo:* `jdbc:mysql://localhost:3306/vittadb`
-* `SPRING_DATASOURCE_USERNAME`: O nome de usuário do banco.
-    * *Exemplo:* `root`
-* `SPRING_DATASOURCE_PASSWORD`: A senha do banco de dados.
-* `API_SECURITY_TOKEN_SECRET`: Uma chave secreta longa e aleatória para a assinatura dos tokens JWT.
+## ✨ Diferenciais
+
+- **Agenda gerada automaticamente:** ao cadastrar um tratamento (medicamento, dose, frequência, início e fim), todas as doses são criadas sozinhas, sem precisar montar horário por horário.
+- **Uma ação para registrar a dose:** marcar o lembrete como "tomado" já grava o histórico de adesão.
+- **Histórico para levar à consulta**, com relatório mensal em PDF.
+- **Dados protegidos:** autenticação JWT, cada usuário só acessa os próprios dados, segredos fora do código e fotos guardadas como imagens privadas.
+- **Nada se perde:** exclusões são lógicas, o histórico do usuário é preservado.
+
+## 🧩 Funcionalidades
+
+| | |
+| :--- | :--- |
+| 👤 **Conta** | Cadastro, login e perfil |
+| 🏠 **Início** | Doses do dia e calendário que destaca os dias com agendamentos |
+| 💊 **Medicamentos** | Biblioteca pessoal de medicamentos |
+| 🩺 **Tratamentos** | Liga um medicamento a um cronograma e gera os agendamentos |
+| ⏰ **Lembretes** | Notificações no horário de cada dose |
+| 📜 **Histórico** | Registro das doses tomadas e relatório mensal |
+
+Fluxo central: `Medicamento → Tratamento → (gera) Agendamentos → (concluir) Histórico`
+
+## 🛠️ Tecnologias
+
+| Camada | Stack |
+| :--- | :--- |
+| **Backend** (`vittaBackend/`) | Java 21, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, PostgreSQL 17, SpringDoc (Swagger), Cloudinary, Maven |
+| **Mobile** (`vittaFrontend/`) | React Native 0.81, Expo SDK 54, TypeScript, Expo Router, Axios, expo-notifications |
+| **Infra** | Docker (PostgreSQL local e imagem da API), Jenkins, EAS Build |
+
+## 🚀 Como executar
+
+### Backend
+
+Pré-requisitos: Java 21 e Docker.
+
+```sh
+cd vittaBackend
+cp .env.example .env            # preencha as variáveis abaixo
+docker compose up -d postgres   # PostgreSQL local
+./mvnw spring-boot:run          # API em http://localhost:8407
+```
+
+| Variável | Descrição |
+| :--- | :--- |
+| `SPRING_PROFILES_ACTIVE` | `dev` (padrão) ou `prod` |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexão com o banco. No dev, também criam o usuário do container |
+| `JWT_SECRET` | Chave longa e aleatória para assinar os tokens |
+| `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` (Console do Cloudinary > Settings > API Keys) |
+
+Testes: `./mvnw test`. Com `CLOUDINARY_URL` definida, também roda um teste de integração que envia e apaga uma imagem na pasta `vitta/test`.
+
+> [!NOTE]
+> Os perfis de acesso (roles) ainda não são criados automaticamente num banco novo.
+
+### App
+
+Pré-requisitos: Node.js e um emulador Android ou o app Expo Go no celular.
+
+```sh
+cd vittaFrontend
+cp .env.example .env    # EXPO_PUBLIC_API_URL: http://10.0.2.2:8407 (emulador) ou http://<IP-do-PC>:8407 (celular)
+npm install
+npx expo start
+```
 
 ## 📚 Documentação da API
 
-A documentação completa da API, com todos os endpoints e modelos de dados, é gerada automaticamente pelo Swagger (SpringDoc).
-
-Após iniciar a aplicação localmente, você pode acessar a interface do Swagger no seu navegador:
-
-`http://localhost:8080/swagger-ui.html`
-
-Abaixo está um resumo dos principais grupos de endpoints da API. Todos os endpoints (exceto os de `Autenticação`) são protegidos e requerem um token JWT.
-
-### 🗓️ Agendamento
-*Base: `/api/agendamentos`*
-
-Endpoints para gerenciar os agendamentos (doses) individuais do usuário.
-
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/listar` | Lista todos os agendamentos do usuário. Permite filtrar por `dataInicio` e `dataFim`. |
-| `GET` | `/listarAgendamentoPorId/{agendamentoId}` | Busca um agendamento único pelo seu ID. |
-| `GET` | `/listarAgendamentosDoTratamento/{tratamentoId}` | Lista todos os agendamentos associados a um tratamento específico. |
-| `POST` | `/cadastrar` | Cria um novo agendamento manual (não gerado automaticamente pelo tratamento). |
-| `PUT` | `/atualizar/{agendamentoId}` | Atualiza os dados de um agendamento (ex: horário, tipo de alerta, status). |
-| `DELETE` | `/deletar/{agendamentoId}` | Realiza a exclusão lógica de um agendamento. |
-| `POST` | `/concluirAgendamento/{agendamentoId}` | **Ação principal:** Marca um agendamento como "TOMADO" e cria um registro no histórico de uso. |
-
-### 💊 Medicamento
-*Base: `/api/medicamentos`*
-
-Endpoints para gerenciar a "biblioteca" pessoal de medicamentos do usuário. Estes são os medicamentos "base" que serão usados para criar os tratamentos.
-
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/listar` | Lista todos os medicamentos ativos cadastrados pelo usuário. |
-| `GET` | `/listarMedicamentoPorId/{medicamentoId}` | Busca um medicamento específico pelo seu ID. |
-| `POST` | `/cadastrar` | Adiciona um novo medicamento à biblioteca pessoal do usuário. |
-| `PUT` | `/atualizar/{medicamentoId}` | Atualiza os dados de um medicamento existente. |
-| `DELETE` | `/deletar/{medicamentoId}` | Realiza a exclusão lógica (desativação) de um medicamento. |
-
-### 🩺 Tratamento
-*Base: `/api/tratamentos`*
-
-Endpoints centrais da aplicação. Um "Tratamento" é a entidade que une um `Medicamento` a um cronograma (datas, frequência, dosagem). Ele é o responsável por **gerar automaticamente** os `Agendamentos`.
-
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/listar` | Lista todos os tratamentos (ativos e inativos) do usuário. |
-| `GET` | `/listarTratamentoPorId/{tratamentoId}` | Busca um tratamento específico e seus detalhes. |
-| `POST` | `/cadastrar` | Cria um novo tratamento. **Ação principal:** Dispara a geração de todos os agendamentos futuros. |
-| `PUT` | `/atualizar/{tratamentoId}` | Atualiza os dados de um tratamento (ex: instruções, data de término). |
-| `DELETE` | `/deletar/{tratamentoId}` | Realiza a exclusão lógica (desativação) de um tratamento. |
-
-### 📜 Histórico de Uso
-*Base: `/api/medicamentoHistoricos`*
-
-Endpoints para gerenciar o histórico de doses tomadas. Estes registros são criados principalmente pela ação de "Concluir Agendamento", mas também podem ser gerenciados manualmente por aqui.
-
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/listar` | Lista todos os registros de histórico de uso do usuário. |
-| `GET` | `/listarMedicamentoHistoricoPorId/{id}` | Busca um registro de histórico específico. |
-| `POST` | `/cadastrar` | Cria um registro de histórico de uso *manualmente*. |
-| `PUT` | `/atualizar/{id}` | Atualiza um registro de histórico (ex: observação, dose tomada). |
-| `DELETE` | `/deletar/{id}` | Realiza a exclusão lógica de um registro de histórico. |
-
-### 👤 Usuário & Autenticação
-*Base: `/api/usuarios`*
-
-Endpoints para gerenciamento de contas de usuário, autenticação (login/cadastro) e listagens de dados agregados.
-
-#### Autenticação (Público)
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `POST` | `/cadastrar` | Cria uma nova conta de usuário. |
-| `POST` | `/login` | Autentica um usuário (email e senha) e retorna um token JWT. |
-
-#### Gerenciamento de Perfil (Protegido)
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/buscarMeuPerfil` | Retorna os dados do perfil do usuário logado. |
-| `PUT` | `/atualizarMeuPerfil` | Atualiza os dados do perfil (nome, telefone) do usuário logado. |
-| `DELETE` | `/deletarMinhaConta` | Realiza a exclusão lógica (desativação) da conta do usuário logado. |
-
-#### Listagens de Dados (Protegido)
-| Método | Endpoint | Descrição |
-| :--- | :--- | :--- |
-| `GET` | `/listarMeusAgendamentos` | Retorna o usuário e sua lista de agendamentos. |
-| `GET` | `/listarMeusHistoricos` | Retorna o usuário e sua lista de históricos de uso. |
-| `GET` | `/listarMeusMedicamentos` | Retorna o usuário e sua lista de medicamentos cadastrados. |
-| `GET` | `/listarMeusTratamentos` | Retorna o usuário e sua lista de tratamentos. |
+Com o backend rodando no profile `dev`, a documentação interativa fica em **http://localhost:8407/swagger-ui.html**. Todas as rotas exigem token JWT, exceto cadastro, login, renovação da sessão (`/api/auth/refresh`) e logout.
