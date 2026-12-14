@@ -1,10 +1,11 @@
 package com.vitta.vittaBackend.service;
 
+import com.vitta.vittaBackend.config.ClockConfig;
 import com.vitta.vittaBackend.dto.request.dose.DoseTakeDTORequest;
 import com.vitta.vittaBackend.dto.response.dose.DoseDTOResponse;
 import com.vitta.vittaBackend.entity.Dose;
+import com.vitta.vittaBackend.entity.DoseLog;
 import com.vitta.vittaBackend.entity.Medication;
-import com.vitta.vittaBackend.entity.MedicamentoHistorico;
 import com.vitta.vittaBackend.entity.Treatment;
 import com.vitta.vittaBackend.entity.User;
 import com.vitta.vittaBackend.enums.AlertType;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -118,7 +120,7 @@ class DoseServiceTest {
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> doseService.list(USER_ID, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)));
 
-        assertEquals(DoseService.PERIOD_TOO_LONG, ex.getMessage());
+        assertEquals(PeriodValidation.TOO_LONG, ex.getMessage());
         verifyNoInteractions(doseRepository);
     }
 
@@ -128,7 +130,7 @@ class DoseServiceTest {
         BusinessRuleException ex = assertThrows(BusinessRuleException.class,
                 () -> doseService.list(USER_ID, TODAY, TODAY.minusDays(1)));
 
-        assertEquals(DoseService.PERIOD_INVERTED, ex.getMessage());
+        assertEquals(PeriodValidation.INVERTED, ex.getMessage());
         verifyNoInteractions(doseRepository);
     }
 
@@ -185,16 +187,30 @@ class DoseServiceTest {
 
         DoseDTOResponse response = doseService.take(DOSE_ID, USER_ID, null);
 
-        MedicamentoHistorico log = dose.getDoseLog();
+        DoseLog log = dose.getDoseLog();
         assertEquals(DoseStatus.TAKEN, dose.getStatus());
-        assertEquals(NOW, log.getHoraDoUso());
-        assertEquals(new BigDecimal("1.5"), log.getDoseTomada());
-        assertNull(log.getObservacao());
+        assertEquals(NOW, log.getTakenAt());
+        assertEquals(new BigDecimal("1.5"), log.getTakenDose());
+        assertNull(log.getNotes());
         assertSame(dose, log.getDose());
         assertSame(user, log.getUser());
         assertEquals(DoseStatus.TAKEN, response.status());
         assertNotNull(response.log());
         verify(treatmentService).completeIfNoUpcomingDoses(treatment);
+    }
+
+    @Test
+    @DisplayName("A hora da tomada é gravada sem frações de segundo")
+    void shouldTruncateTakenAtToSeconds() {
+        Clock clockWithNanos = Clock.fixed(NOW.plusNanos(520_408_600).atZone(ClockConfig.ZONE).toInstant(), ClockConfig.ZONE);
+        doseService = new DoseService(doseRepository, treatmentRepository, treatmentService, medicationService, clockWithNanos);
+        Dose dose = givenDoseFound(NOW, DoseStatus.PENDING);
+        givenSaveReturnsArgument();
+
+        DoseDTOResponse response = doseService.take(DOSE_ID, USER_ID, null);
+
+        assertEquals(NOW, dose.getDoseLog().getTakenAt());
+        assertEquals(NOW, response.log().takenAt());
     }
 
     @Test
@@ -205,8 +221,8 @@ class DoseServiceTest {
 
         doseService.take(DOSE_ID, USER_ID, new DoseTakeDTORequest(new BigDecimal("2"), "  Depois do almoço "));
 
-        assertEquals(new BigDecimal("2"), dose.getDoseLog().getDoseTomada());
-        assertEquals("Depois do almoço", dose.getDoseLog().getObservacao());
+        assertEquals(new BigDecimal("2"), dose.getDoseLog().getTakenDose());
+        assertEquals("Depois do almoço", dose.getDoseLog().getNotes());
     }
 
     @Test
@@ -217,8 +233,8 @@ class DoseServiceTest {
 
         doseService.take(DOSE_ID, USER_ID, new DoseTakeDTORequest(null, "   "));
 
-        assertNull(dose.getDoseLog().getObservacao());
-        assertEquals(new BigDecimal("1.5"), dose.getDoseLog().getDoseTomada());
+        assertNull(dose.getDoseLog().getNotes());
+        assertEquals(new BigDecimal("1.5"), dose.getDoseLog().getTakenDose());
     }
 
     @Test

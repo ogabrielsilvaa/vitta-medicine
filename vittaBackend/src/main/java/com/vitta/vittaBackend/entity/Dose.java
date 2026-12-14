@@ -25,7 +25,7 @@ public class Dose {
     private DoseStatus status = DoseStatus.PENDING;
 
     @OneToOne(mappedBy = "dose", cascade = CascadeType.ALL)
-    private MedicamentoHistorico doseLog;
+    private DoseLog doseLog;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "treatment_id", nullable = false)
@@ -59,11 +59,11 @@ public class Dose {
         this.status = status;
     }
 
-    public MedicamentoHistorico getDoseLog() {
+    public DoseLog getDoseLog() {
         return doseLog;
     }
 
-    public void setDoseLog(MedicamentoHistorico doseLog) {
+    public void setDoseLog(DoseLog doseLog) {
         this.doseLog = doseLog;
     }
 

@@ -1,6 +1,6 @@
 package com.vitta.vittaBackend.dto.response.dose;
 
-import com.vitta.vittaBackend.dto.response.medicamentoHistorico.MedicamentoHistoricoResumoDTOResponse;
+import com.vitta.vittaBackend.dto.response.doselog.DoseLogSummaryDTOResponse;
 import com.vitta.vittaBackend.dto.response.treatment.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.entity.Dose;
 import com.vitta.vittaBackend.enums.dose.DoseStatus;
@@ -21,7 +21,7 @@ public record DoseDTOResponse(
         TreatmentSummaryDTOResponse treatment,
 
         @Schema(description = "Registro da tomada; `null` enquanto a dose não foi tomada.", nullable = true)
-        MedicamentoHistoricoResumoDTOResponse log
+        DoseLogSummaryDTOResponse log
 ) {
 
     public static DoseDTOResponse of(Dose dose, DoseStatus status, TreatmentSummaryDTOResponse treatment) {
@@ -30,6 +30,6 @@ public record DoseDTOResponse(
                 dose.getScheduledAt(),
                 status,
                 treatment,
-                dose.getDoseLog() != null ? new MedicamentoHistoricoResumoDTOResponse(dose.getDoseLog()) : null);
+                dose.getDoseLog() != null ? DoseLogSummaryDTOResponse.of(dose.getDoseLog()) : null);
     }
 }
