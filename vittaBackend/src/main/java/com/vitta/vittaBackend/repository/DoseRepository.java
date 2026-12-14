@@ -38,7 +38,7 @@ public interface DoseRepository extends JpaRepository<Dose, Integer> {
     @Modifying
     @Query("DELETE FROM Dose d WHERE d.treatment.id = :treatmentId AND d.status = :status " +
             "AND d.scheduledAt > :after " +
-            "AND NOT EXISTS (SELECT h FROM MedicamentoHistorico h WHERE h.dose = d)")
+            "AND NOT EXISTS (SELECT l FROM DoseLog l WHERE l.dose = d)")
     int deleteByTreatmentIdAndStatusAfter(
             @Param("treatmentId") Integer treatmentId,
             @Param("status") DoseStatus status,

@@ -44,7 +44,7 @@ public class DoseController {
                             array = @ArraySchema(schema = @Schema(implementation = DoseDTOResponse.class)))),
             @ApiResponse(responseCode = "400", ref = ApiErrorResponses.BAD_REQUEST),
             @ApiResponse(responseCode = "401", ref = ApiErrorResponses.UNAUTHORIZED),
-            @ApiResponse(responseCode = "422", ref = ApiErrorResponses.DOSE_PERIOD)
+            @ApiResponse(responseCode = "422", ref = ApiErrorResponses.PERIOD)
     })
     public ResponseEntity<List<DoseDTOResponse>> list(
             @Parameter(example = "2026-12-01") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

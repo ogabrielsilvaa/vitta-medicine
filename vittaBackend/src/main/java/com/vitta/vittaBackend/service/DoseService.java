@@ -4,7 +4,7 @@ import com.vitta.vittaBackend.dto.request.dose.DoseTakeDTORequest;
 import com.vitta.vittaBackend.dto.response.dose.DoseDTOResponse;
 import com.vitta.vittaBackend.dto.response.treatment.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.entity.Dose;
-import com.vitta.vittaBackend.entity.MedicamentoHistorico;
+import com.vitta.vittaBackend.entity.DoseLog;
 import com.vitta.vittaBackend.enums.dose.DoseStatus;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
@@ -28,12 +28,9 @@ import java.util.List;
 @Service
 public class DoseService {
 
-    static final int MAX_PERIOD_DAYS = 62;
     static final Duration MISSED_AFTER = Duration.ofHours(2);
     static final Duration EARLIEST_TAKE = Duration.ofHours(2);
     static final String NOT_FOUND = "Dose não encontrada.";
-    static final String PERIOD_INVERTED = "A data final não pode ser antes da data inicial.";
-    static final String PERIOD_TOO_LONG = "Escolha um período de até 62 dias.";
     static final String ALREADY_TAKEN = "Esta dose já foi marcada como tomada.";
     static final String TOO_EARLY = "Ainda é cedo para esta dose. Ela pode ser marcada como tomada a partir de 2 horas antes do horário.";
 
@@ -62,12 +59,7 @@ public class DoseService {
      * @throws BusinessRuleException se o período estiver invertido ou passar de 62 dias
      */
     public List<DoseDTOResponse> list(Integer userId, LocalDate from, LocalDate to) {
-        if (to.isBefore(from)) {
-            throw new BusinessRuleException(PERIOD_INVERTED);
-        }
-        if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_PERIOD_DAYS) {
-            throw new BusinessRuleException(PERIOD_TOO_LONG);
-        }
+        PeriodValidation.check(from, to);
         LocalDateTime now = LocalDateTime.now(clock);
         return doseRepository.findAllOfUserBetween(userId, TreatmentService.VISIBLE, from.atStartOfDay(), to.plusDays(1).atStartOfDay())
                 .stream()
@@ -99,7 +91,7 @@ public class DoseService {
     @Transactional
     public DoseDTOResponse take(Integer doseId, Integer userId, DoseTakeDTORequest request) {
         Dose dose = findVisible(doseId, userId);
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         if (dose.getStatus() != DoseStatus.PENDING) {
             throw new BusinessRuleException(ALREADY_TAKEN);
@@ -111,12 +103,12 @@ public class DoseService {
         BigDecimal takenDose = request != null && request.takenDose() != null ? request.takenDose() : dose.getTreatment().getDosage();
         String notes = request != null ? trimToNull(request.notes()) : null;
 
-        MedicamentoHistorico log = new MedicamentoHistorico();
+        DoseLog log = new DoseLog();
         log.setDose(dose);
         log.setUser(dose.getUser());
-        log.setHoraDoUso(now);
-        log.setDoseTomada(takenDose);
-        log.setObservacao(notes);
+        log.setTakenAt(now);
+        log.setTakenDose(takenDose);
+        log.setNotes(notes);
 
         dose.setDoseLog(log);
         dose.setStatus(DoseStatus.TAKEN);
