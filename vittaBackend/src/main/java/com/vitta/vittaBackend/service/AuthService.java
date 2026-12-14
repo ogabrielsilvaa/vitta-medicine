@@ -7,6 +7,8 @@ import com.vitta.vittaBackend.security.UserDetailsImpl;
 import com.vitta.vittaBackend.service.security.JwtTokenService;
 import com.vitta.vittaBackend.service.security.RefreshTokenService;
 import com.vitta.vittaBackend.service.security.RefreshTokenService.Rotation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -15,26 +17,32 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * Login, renovação e logout. Cada login abre uma sessão nova (access token + refresh token).
+ * Login, renovação e logout. Cada login abre uma sessão nova (access token + refresh token). O login e a renovação
+ * também aplicam a retenção de 12 meses aos dados do usuário.
  * Credenciais inválidas ou conta {@code INACTIVE} no login geram {@code AuthenticationException} (401).
  */
 @Service
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
     private final AuthenticationManager authenticationManager;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
+    private final DoseRetentionService doseRetentionService;
 
     public AuthService(
             AuthenticationManager authenticationManager,
             JwtTokenService jwtTokenService,
             RefreshTokenService refreshTokenService,
-            UserService userService) {
+            UserService userService,
+            DoseRetentionService doseRetentionService) {
         this.authenticationManager = authenticationManager;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenService = refreshTokenService;
         this.userService = userService;
+        this.doseRetentionService = doseRetentionService;
     }
 
     public AuthDTOResponse login(LoginDTORequest request) {
@@ -46,18 +54,32 @@ public class AuthService {
 
         UUID sessionId = UUID.randomUUID();
         String refreshToken = refreshTokenService.issue(user, sessionId);
+        purgeExpiredData(user);
         return response(user, sessionId, refreshToken);
     }
 
     /** @throws com.vitta.vittaBackend.exception.SessionExpiredException se o refresh token não valer mais */
     public AuthDTOResponse refresh(String refreshToken) {
         Rotation rotation = refreshTokenService.rotate(refreshToken);
+        purgeExpiredData(rotation.user());
         return response(rotation.user(), rotation.sessionId(), rotation.refreshToken());
     }
 
     /** Encerra a sessão do refresh token; token desconhecido ou já encerrado não gera erro. */
     public void logout(String refreshToken) {
         refreshTokenService.revokeSession(refreshToken);
+    }
+
+    /**
+     * Retenção de 12 meses dos dados do usuário. Uma falha não derruba o login nem a renovação (o token novo já foi
+     * gravado e se perderia); a limpeza é refeita no próximo login.
+     */
+    private void purgeExpiredData(User user) {
+        try {
+            doseRetentionService.purgeExpired(user.getId());
+        } catch (RuntimeException e) {
+            log.warn("Falha na limpeza dos dados antigos do usuário {}", user.getId(), e);
+        }
     }
 
     private AuthDTOResponse response(User user, UUID sessionId, String refreshToken) {

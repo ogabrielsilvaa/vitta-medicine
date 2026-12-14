@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -50,4 +51,16 @@ public interface DoseRepository extends JpaRepository<Dose, Integer> {
     List<LocalDateTime> findTimesByTreatmentIdAfter(
             @Param("treatmentId") Integer treatmentId,
             @Param("after") LocalDateTime after);
+
+    /**
+     * Doses de antes de {@code doseCutoff} e todas as dos tratamentos com término antes de {@code treatmentCutoff},
+     * mesmo as mais novas (a edição pode deixar doses depois do término). Os registros delas precisam ter sido apagados antes.
+     */
+    @Modifying
+    @Query("DELETE FROM Dose d WHERE d.user.id = :userId AND (d.scheduledAt < :doseCutoff " +
+            "OR d.treatment.id IN (SELECT t.id FROM Treatment t WHERE t.user.id = :userId AND t.endDate < :treatmentCutoff))")
+    int deleteExpiredByUser(
+            @Param("userId") Integer userId,
+            @Param("doseCutoff") LocalDateTime doseCutoff,
+            @Param("treatmentCutoff") LocalDate treatmentCutoff);
 }

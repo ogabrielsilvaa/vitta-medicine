@@ -3,10 +3,12 @@ package com.vitta.vittaBackend.repository;
 import com.vitta.vittaBackend.entity.DoseLog;
 import com.vitta.vittaBackend.enums.treatment.TreatmentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -32,4 +34,14 @@ public interface DoseLogRepository extends JpaRepository<DoseLog, Integer> {
             @Param("id") Integer id,
             @Param("userId") Integer userId,
             @Param("treatmentStatuses") Collection<TreatmentStatus> treatmentStatuses);
+
+    /** Registros das doses que {@link DoseRepository#deleteExpiredByUser} apaga, com os mesmos cortes. */
+    @Modifying
+    @Query("DELETE FROM DoseLog l WHERE l.user.id = :userId AND l.dose.id IN (" +
+            "SELECT d.id FROM Dose d WHERE d.user.id = :userId AND (d.scheduledAt < :doseCutoff " +
+            "OR d.treatment.id IN (SELECT t.id FROM Treatment t WHERE t.user.id = :userId AND t.endDate < :treatmentCutoff)))")
+    int deleteExpiredByUser(
+            @Param("userId") Integer userId,
+            @Param("doseCutoff") LocalDateTime doseCutoff,
+            @Param("treatmentCutoff") LocalDate treatmentCutoff);
 }

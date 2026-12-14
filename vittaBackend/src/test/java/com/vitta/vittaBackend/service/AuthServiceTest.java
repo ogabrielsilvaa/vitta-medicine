@@ -46,6 +46,9 @@ class AuthServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private DoseRetentionService doseRetentionService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -81,6 +84,23 @@ class AuthServiceTest {
         verify(refreshTokenService).issue(eq(user), issuedSession.capture());
         verify(jwtTokenService).generateToken(eq(user), tokenSession.capture());
         assertEquals(issuedSession.getValue(), tokenSession.getValue());
+        verify(doseRetentionService).purgeExpired(1);
+    }
+
+    @Test
+    @DisplayName("Falha na limpeza dos dados antigos não impede o login")
+    void shouldLoginEvenIfRetentionFails() {
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn(new UserDetailsImpl(user));
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(authentication);
+        when(refreshTokenService.issue(eq(user), any(UUID.class))).thenReturn("refresh-1");
+        when(jwtTokenService.generateToken(eq(user), any(UUID.class))).thenReturn("access-1");
+        doThrow(new IllegalStateException("banco fora")).when(doseRetentionService).purgeExpired(1);
+
+        AuthDTOResponse response = authService.login(new LoginDTORequest("joao@email.com", "senha1234"));
+
+        assertEquals("access-1", response.accessToken());
+        assertEquals("refresh-1", response.refreshToken());
     }
 
     @Test
@@ -91,7 +111,7 @@ class AuthServiceTest {
 
         assertThrows(BadCredentialsException.class,
                 () -> authService.login(new LoginDTORequest("joao@email.com", "errada")));
-        verifyNoInteractions(jwtTokenService, refreshTokenService);
+        verifyNoInteractions(jwtTokenService, refreshTokenService, doseRetentionService);
     }
 
     @Test
@@ -107,15 +127,30 @@ class AuthServiceTest {
         assertEquals("access-2", response.accessToken());
         assertEquals("refresh-2", response.refreshToken());
         assertEquals(userResponse, response.user());
+        verify(doseRetentionService).purgeExpired(1);
     }
 
     @Test
-    @DisplayName("Refresh com sessão expirada não gera access token")
+    @DisplayName("Falha na limpeza dos dados antigos não impede a renovação (o token novo não se perde)")
+    void shouldRefreshEvenIfRetentionFails() {
+        UUID sessionId = UUID.randomUUID();
+        when(refreshTokenService.rotate("refresh-1")).thenReturn(new Rotation(user, sessionId, "refresh-2"));
+        when(jwtTokenService.generateToken(user, sessionId)).thenReturn("access-2");
+        doThrow(new IllegalStateException("banco fora")).when(doseRetentionService).purgeExpired(1);
+
+        AuthDTOResponse response = authService.refresh("refresh-1");
+
+        assertEquals("access-2", response.accessToken());
+        assertEquals("refresh-2", response.refreshToken());
+    }
+
+    @Test
+    @DisplayName("Refresh com sessão expirada não gera access token nem limpa dados")
     void shouldNotGenerateAccessTokenWhenSessionExpired() {
         when(refreshTokenService.rotate("velho")).thenThrow(new SessionExpiredException());
 
         assertThrows(SessionExpiredException.class, () -> authService.refresh("velho"));
-        verifyNoInteractions(jwtTokenService);
+        verifyNoInteractions(jwtTokenService, doseRetentionService);
     }
 
     @Test
