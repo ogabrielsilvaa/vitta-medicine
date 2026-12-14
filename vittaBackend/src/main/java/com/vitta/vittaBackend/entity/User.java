@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import java.util.List;
 
 /**
- * Conta do usuário, dona de todos os dados (medicamentos, tratamentos, agendamentos e histórico).
+ * Conta do usuário, dona de todos os dados (medicamentos, tratamentos, doses e histórico).
  * A exclusão é lógica: {@code status = INACTIVE}.
  */
 @Entity

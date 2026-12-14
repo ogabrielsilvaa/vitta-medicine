@@ -29,11 +29,10 @@ public class MedicamentoHistorico {
     @Column(name = "uso_de_medicamento_historico_status", nullable = false, length = 20)
     private GeneralStatus historicoStatus = GeneralStatus.ACTIVE;
 
-    //isso aki é para enviar a tabela MedicamentoHistorico para Agendamento
     @OneToOne
-    @JoinColumn(name = "agendamento_id", referencedColumnName = "agendamento_id")
+    @JoinColumn(name = "dose_id")
     @JsonIgnore
-    private Agendamento agendamento;
+    private Dose dose;
 
     /**
      * O usuário ao qual este histórico pertence.
@@ -83,12 +82,12 @@ public class MedicamentoHistorico {
         this.historicoStatus = historicoStatus;
     }
 
-    public Agendamento getAgendamento() {
-        return agendamento;
+    public Dose getDose() {
+        return dose;
     }
 
-    public void setAgendamento(Agendamento agendamento) {
-        this.agendamento = agendamento;
+    public void setDose(Dose dose) {
+        this.dose = dose;
     }
 
     public User getUser() {

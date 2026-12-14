@@ -12,7 +12,7 @@ public class MedicamentoHistoricoDTORequest {
 
     private BigDecimal doseTomada;
     private String observacao;
-    private Integer agendamentoId;
+    private Integer doseId;
 
     public LocalDateTime getHoraDoUso() {
         return horaDoUso;
@@ -38,11 +38,11 @@ public class MedicamentoHistoricoDTORequest {
         this.observacao = observacao;
     }
 
-    public Integer getAgendamentoId() {
-        return agendamentoId;
+    public Integer getDoseId() {
+        return doseId;
     }
 
-    public void setAgendamentoId(Integer agendamentoId) {
-        this.agendamentoId = agendamentoId;
+    public void setDoseId(Integer doseId) {
+        this.doseId = doseId;
     }
 }

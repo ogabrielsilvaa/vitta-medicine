@@ -1,6 +1,6 @@
 package com.vitta.vittaBackend.enums;
 
-/** Como o app avisa a hora da dose; definido no tratamento e copiado para cada dose. */
+/** Como o app avisa a hora da dose; definido no tratamento e valendo para todas as doses dele. */
 public enum AlertType {
     PUSH_NOTIFICATION,
     ALARM

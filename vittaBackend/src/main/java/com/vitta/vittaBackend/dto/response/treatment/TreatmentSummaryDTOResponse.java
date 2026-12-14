@@ -2,6 +2,7 @@ package com.vitta.vittaBackend.dto.response.treatment;
 
 import com.vitta.vittaBackend.dto.response.medication.MedicationSummaryDTOResponse;
 import com.vitta.vittaBackend.entity.Treatment;
+import com.vitta.vittaBackend.enums.AlertType;
 import com.vitta.vittaBackend.enums.treatment.TreatmentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -28,6 +29,9 @@ public record TreatmentSummaryDTOResponse(
         @Schema(example = "2027-01-14")
         LocalDate endDate,
 
+        @Schema(example = "PUSH_NOTIFICATION", description = "Como o app avisa a hora de cada dose.")
+        AlertType alertType,
+
         @Schema(example = "ACTIVE", description = "`ACTIVE`, `COMPLETED` ou `INACTIVE` (excluído).")
         TreatmentStatus status,
 
@@ -42,6 +46,7 @@ public record TreatmentSummaryDTOResponse(
                 treatment.getInstructions(),
                 treatment.getStartDate(),
                 treatment.getEndDate(),
+                treatment.getAlertType(),
                 treatment.getStatus(),
                 medication);
     }

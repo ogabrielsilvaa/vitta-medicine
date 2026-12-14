@@ -47,7 +47,7 @@ class GlobalExceptionHandlerTest {
     void deveRetornar422ParaRegraDeNegocio() throws Exception {
         mockMvc.perform(get("/fake/business"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.detail").value("Este agendamento já foi concluído ou cancelado."));
+                .andExpect(jsonPath("$.detail").value("Esta dose já foi marcada como tomada."));
     }
 
     @Test
@@ -118,7 +118,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/fake/business")
         void business() {
-            throw new BusinessRuleException("Este agendamento já foi concluído ou cancelado.");
+            throw new BusinessRuleException("Esta dose já foi marcada como tomada.");
         }
 
         @GetMapping("/fake/conflict")

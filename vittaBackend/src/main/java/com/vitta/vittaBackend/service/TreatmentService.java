@@ -3,17 +3,17 @@ package com.vitta.vittaBackend.service;
 import com.vitta.vittaBackend.dto.request.treatment.TreatmentDTORequest;
 import com.vitta.vittaBackend.dto.request.treatment.TreatmentUpdateDTORequest;
 import com.vitta.vittaBackend.dto.response.treatment.TreatmentDTOResponse;
-import com.vitta.vittaBackend.entity.Agendamento;
+import com.vitta.vittaBackend.entity.Dose;
 import com.vitta.vittaBackend.entity.Medication;
 import com.vitta.vittaBackend.entity.Treatment;
 import com.vitta.vittaBackend.enums.AlertType;
 import com.vitta.vittaBackend.enums.GeneralStatus;
-import com.vitta.vittaBackend.enums.agendamento.AgendamentoStatus;
+import com.vitta.vittaBackend.enums.dose.DoseStatus;
 import com.vitta.vittaBackend.enums.treatment.FrequencyType;
 import com.vitta.vittaBackend.enums.treatment.TreatmentStatus;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
-import com.vitta.vittaBackend.repository.AgendamentoRepository;
+import com.vitta.vittaBackend.repository.DoseRepository;
 import com.vitta.vittaBackend.repository.MedicationRepository;
 import com.vitta.vittaBackend.repository.TreatmentRepository;
 import com.vitta.vittaBackend.repository.UserRepository;
@@ -46,10 +46,10 @@ public class TreatmentService {
     static final String TIMES_FIELD_MISMATCH = "Os horários só valem para tratamento de \"horários fixos\".";
     static final String TIMES_REQUIRED = "Informe pelo menos um horário.";
 
-    private static final List<TreatmentStatus> VISIBLE = List.of(TreatmentStatus.ACTIVE, TreatmentStatus.COMPLETED);
+    static final List<TreatmentStatus> VISIBLE = List.of(TreatmentStatus.ACTIVE, TreatmentStatus.COMPLETED);
 
     private final TreatmentRepository treatmentRepository;
-    private final AgendamentoRepository agendamentoRepository;
+    private final DoseRepository doseRepository;
     private final MedicationRepository medicationRepository;
     private final MedicationService medicationService;
     private final UserRepository userRepository;
@@ -58,14 +58,14 @@ public class TreatmentService {
 
     public TreatmentService(
             TreatmentRepository treatmentRepository,
-            AgendamentoRepository agendamentoRepository,
+            DoseRepository doseRepository,
             MedicationRepository medicationRepository,
             MedicationService medicationService,
             UserRepository userRepository,
             DoseScheduler doseScheduler,
             Clock clock) {
         this.treatmentRepository = treatmentRepository;
-        this.agendamentoRepository = agendamentoRepository;
+        this.doseRepository = doseRepository;
         this.medicationRepository = medicationRepository;
         this.medicationService = medicationService;
         this.userRepository = userRepository;
@@ -117,13 +117,13 @@ public class TreatmentService {
         }
 
         Treatment saved = treatmentRepository.save(treatment);
-        agendamentoRepository.saveAll(newDoses(saved, schedule));
+        doseRepository.saveAll(newDoses(saved, schedule));
         return toResponse(saved);
     }
 
     /**
      * Atualização parcial. Se datas, frequência, intervalo ou horários mudarem, as doses pendentes futuras
-     * são trocadas pelas da nova agenda; se só o alerta mudar, ele é aplicado às pendentes futuras.
+     * são trocadas pelas da nova agenda. O alerta vale para todas as doses do tratamento.
      *
      * @throws BusinessRuleException se o tratamento não estiver ativo, se um campo não combinar com a frequência,
      *                               se o término ficar antes do início, se passar de 1 ano ou se nenhuma dose ficar agendada
@@ -144,21 +144,16 @@ public class TreatmentService {
 
         boolean scheduleChanged = applyScheduleChanges(treatment, request);
 
-        boolean alertChanged = request.alertType() != null && request.alertType() != treatment.getAlertType();
-        if (alertChanged) {
+        if (request.alertType() != null) {
             treatment.setAlertType(request.alertType());
         }
 
-        LocalDateTime now = LocalDateTime.now(clock);
         if (scheduleChanged) {
             if (treatment.getEndDate().isBefore(treatment.getStartDate())) {
                 throw new BusinessRuleException(END_BEFORE_START);
             }
             checkDuration(treatment);
-            replaceFutureDoses(treatment, now);
-        } else if (alertChanged) {
-            agendamentoRepository.updateAlertTypeByTreatmentIdAndStatusAfter(
-                    treatment.getId(), treatment.getAlertType(), AgendamentoStatus.PENDENTE, now);
+            replaceFutureDoses(treatment, LocalDateTime.now(clock));
         }
 
         return toResponse(treatmentRepository.save(treatment));
@@ -194,8 +189,8 @@ public class TreatmentService {
         if (treatment.getStatus() != TreatmentStatus.ACTIVE) {
             return;
         }
-        long upcoming = agendamentoRepository.countByTreatmentIdAndStatusFrom(
-                treatment.getId(), AgendamentoStatus.PENDENTE, LocalDateTime.now(clock));
+        long upcoming = doseRepository.countByTreatmentIdAndStatusAndScheduledAtGreaterThanEqual(
+                treatment.getId(), DoseStatus.PENDING, LocalDateTime.now(clock));
         if (upcoming == 0) {
             treatment.setStatus(TreatmentStatus.COMPLETED);
             treatmentRepository.save(treatment);
@@ -260,28 +255,27 @@ public class TreatmentService {
     /** Troca as pendentes futuras pela nova agenda, sem duplicar horário de dose futura que já foi tomada. */
     private void replaceFutureDoses(Treatment treatment, LocalDateTime now) {
         deleteFutureDoses(treatment, now);
-        Set<LocalDateTime> kept = new HashSet<>(agendamentoRepository.findTimesByTreatmentIdAfter(treatment.getId(), now));
+        Set<LocalDateTime> kept = new HashSet<>(doseRepository.findTimesByTreatmentIdAfter(treatment.getId(), now));
         List<LocalDateTime> schedule = doseScheduler.schedule(treatment).stream()
                 .filter(time -> !kept.contains(time))
                 .toList();
         if (schedule.isEmpty()) {
             throw new BusinessRuleException(NO_DOSES);
         }
-        agendamentoRepository.saveAll(newDoses(treatment, schedule));
+        doseRepository.saveAll(newDoses(treatment, schedule));
     }
 
     private void deleteFutureDoses(Treatment treatment, LocalDateTime now) {
-        agendamentoRepository.deleteByTreatmentIdAndStatusAfter(treatment.getId(), AgendamentoStatus.PENDENTE, now);
+        doseRepository.deleteByTreatmentIdAndStatusAfter(treatment.getId(), DoseStatus.PENDING, now);
     }
 
-    private static List<Agendamento> newDoses(Treatment treatment, List<LocalDateTime> schedule) {
+    private static List<Dose> newDoses(Treatment treatment, List<LocalDateTime> schedule) {
         return schedule.stream().map(time -> {
-            Agendamento dose = new Agendamento();
+            Dose dose = new Dose();
             dose.setTreatment(treatment);
             dose.setUser(treatment.getUser());
-            dose.setHorarioDoAgendamento(time);
-            dose.setTipoDeAlerta(treatment.getAlertType());
-            dose.setStatus(AgendamentoStatus.PENDENTE);
+            dose.setScheduledAt(time);
+            dose.setStatus(DoseStatus.PENDING);
             return dose;
         }).toList();
     }
