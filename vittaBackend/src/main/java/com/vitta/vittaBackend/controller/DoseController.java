@@ -4,6 +4,7 @@ import com.vitta.vittaBackend.config.ApiErrorResponses;
 import com.vitta.vittaBackend.dto.request.dose.DoseTakeDTORequest;
 import com.vitta.vittaBackend.dto.response.dose.DoseDTOResponse;
 import com.vitta.vittaBackend.security.UserDetailsImpl;
+import com.vitta.vittaBackend.service.DoseReportService;
 import com.vitta.vittaBackend.service.DoseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,6 +16,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,9 +32,11 @@ import java.util.List;
 public class DoseController {
 
     private final DoseService doseService;
+    private final DoseReportService doseReportService;
 
-    public DoseController(DoseService doseService) {
+    public DoseController(DoseService doseService, DoseReportService doseReportService) {
         this.doseService = doseService;
+        this.doseReportService = doseReportService;
     }
 
     @GetMapping("/doses")
@@ -51,6 +56,30 @@ public class DoseController {
             @Parameter(example = "2026-12-31") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal UserDetailsImpl userDetails) {
         return ResponseEntity.ok(doseService.list(userDetails.getUserId(), from, to));
+    }
+
+    @GetMapping("/doses/report")
+    @Operation(summary = "Baixar o relatório de doses em PDF",
+            description = "Relatório de `from` a `to` (os dois dias inclusos, no máximo 62 dias) com o resumo de adesão por tratamento, "
+                    + "os medicamentos em uso e as doses dia a dia. Só entram doses tomadas e esquecidas; as futuras e as que ainda "
+                    + "estão no prazo de 2 horas ficam de fora. Período sem doses gera o PDF com um aviso.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Arquivo PDF para download.",
+                    content = @Content(mediaType = MediaType.APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),
+            @ApiResponse(responseCode = "400", ref = ApiErrorResponses.BAD_REQUEST),
+            @ApiResponse(responseCode = "401", ref = ApiErrorResponses.UNAUTHORIZED),
+            @ApiResponse(responseCode = "422", ref = ApiErrorResponses.PERIOD)
+    })
+    public ResponseEntity<byte[]> report(
+            @Parameter(example = "2026-12-01") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(example = "2026-12-31") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @AuthenticationPrincipal UserDetailsImpl userDetails) {
+        byte[] pdf = doseReportService.generatePdf(userDetails.getUserId(), from, to);
+        String filename = "vitta-relatorio-" + from + "-a-" + to + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+                .body(pdf);
     }
 
     @GetMapping("/doses/{id}")
