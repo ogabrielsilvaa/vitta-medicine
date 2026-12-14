@@ -1,6 +1,8 @@
 package com.vitta.vittaBackend.security;
 
-import com.vitta.vittaBackend.exception.ProblemDetailSecurityHandler;
+import com.vitta.vittaBackend.security.support.ProblemDetailSecurityHandler;
+import com.vitta.vittaBackend.security.support.UserAuthenticationFilter;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
