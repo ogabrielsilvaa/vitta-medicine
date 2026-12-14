@@ -3,7 +3,9 @@
 Aplicativo mobile para ajudar **pessoas idosas** a seguir seus tratamentos: o que tomar, quanto e em que horário, com lembretes no celular e histórico das doses tomadas.
 
 > [!IMPORTANT]
-> **Refatoração em andamento.** O projeto está passando por uma reestruturação grande na branch `refactor`. Rotas, nomes e estrutura de pastas ainda vão mudar até ela ser concluída.
+> **Refatoração em andamento** na branch `refactor`.
+> - **Backend:** API já reescrita em inglês, com rotas REST e organizada por funcionalidade. Faltam logs, a tabela de erros e o schema definitivo com Flyway.
+> - **App:** ainda usa as rotas antigas (`/api/medicamentoApi`, `/api/tratamentoApi`...) e por isso **não conversa com o backend atual** até ser adaptado, na próxima fase.
 
 ## 📌 Sobre o projeto
 
@@ -18,31 +20,47 @@ O público-alvo guia as decisões de produto:
 ## ✨ Diferenciais
 
 - **Agenda gerada automaticamente:** ao cadastrar um tratamento (medicamento, dose, frequência, início e fim), todas as doses são criadas sozinhas, sem precisar montar horário por horário.
-- **Uma ação para registrar a dose:** marcar o lembrete como "tomado" já grava o histórico de adesão.
-- **Histórico para levar à consulta**, com relatório mensal em PDF.
+- **Uma ação para registrar a dose:** marcar a dose como tomada já grava o histórico de adesão. Doses não tomadas a tempo aparecem como esquecidas.
+- **Relatório para levar à consulta:** PDF gerado pela API com a adesão de cada tratamento (doses tomadas, com atraso e esquecidas), os medicamentos em uso e as doses dia a dia.
 - **Dados protegidos:** autenticação JWT, cada usuário só acessa os próprios dados, segredos fora do código e fotos guardadas como imagens privadas.
-- **Nada se perde:** exclusões são lógicas, o histórico do usuário é preservado.
+- **Exclusão segura:** excluir um medicamento ou tratamento não apaga o histórico. Doses, histórico e tratamentos com mais de 12 meses são removidos automaticamente.
 
 ## 🧩 Funcionalidades
 
 | | |
 | :--- | :--- |
 | 👤 **Conta** | Cadastro, login e perfil |
-| 🏠 **Início** | Doses do dia e calendário que destaca os dias com agendamentos |
-| 💊 **Medicamentos** | Biblioteca pessoal de medicamentos |
-| 🩺 **Tratamentos** | Liga um medicamento a um cronograma e gera os agendamentos |
+| 🏠 **Início** | Doses do dia e calendário que destaca os dias com doses |
+| 💊 **Medicamentos** | Biblioteca pessoal de medicamentos, com foto |
+| 🩺 **Tratamentos** | Liga um medicamento a um cronograma e gera as doses |
 | ⏰ **Lembretes** | Notificações no horário de cada dose |
-| 📜 **Histórico** | Registro das doses tomadas e relatório mensal |
+| 📜 **Histórico** | Registro das doses tomadas e relatório em PDF |
 
-Fluxo central: `Medicamento → Tratamento → (gera) Agendamentos → (concluir) Histórico`
+Fluxo central: `Medicamento → Tratamento → (gera) Doses → (tomar) Histórico`
 
 ## 🛠️ Tecnologias
 
 | Camada | Stack |
 | :--- | :--- |
-| **Backend** (`vittaBackend/`) | Java 21, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, PostgreSQL 17, SpringDoc (Swagger), Cloudinary, Maven |
+| **Backend** (`vittaBackend/`) | Java 21, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, PostgreSQL 17, SpringDoc (Swagger), Cloudinary, OpenPDF, Maven |
 | **Mobile** (`vittaFrontend/`) | React Native 0.81, Expo SDK 54, TypeScript, Expo Router, Axios, expo-notifications |
 | **Infra** | Docker (PostgreSQL local e imagem da API), Jenkins, EAS Build |
+
+## 📁 Estrutura
+
+```
+vittaBackend/src/main/java/com/vitta/vittaBackend/
+├── auth/ user/ medication/ treatment/ dose/ doselog/ report/   # uma pasta por funcionalidade:
+│                                                               # entidade, repository, service e controller,
+│                                                               # com enums/, support/ e dto/
+├── security/ storage/ exception/ config/ web/                  # transversais
+└── shared/                                                     # utilitários usados por mais de um módulo
+
+vittaFrontend/src/
+├── app/        # rotas do Expo Router (cada arquivo vira uma tela)
+├── screens/    # implementação das telas
+└── components/ api/ contexts/ enums/ hooks/ services/ types/ constants/
+```
 
 ## 🚀 Como executar
 
@@ -82,4 +100,15 @@ npx expo start
 
 ## 📚 Documentação da API
 
-Com o backend rodando no profile `dev`, a documentação interativa fica em **http://localhost:8407/swagger-ui.html**. Todas as rotas exigem token JWT, exceto cadastro, login, renovação da sessão (`/api/auth/refresh`) e logout.
+Com o backend rodando no profile `dev`, a documentação interativa fica em **http://localhost:8407/swagger-ui.html**. Todas as rotas exigem token JWT, exceto cadastro (`POST /api/users`), login, renovação da sessão e logout.
+
+| Recurso | Rotas |
+| :--- | :--- |
+| **Sessão** | `POST /api/auth/login`, `/refresh`, `/logout` |
+| **Usuário** | `POST /api/users`; `GET`, `PATCH`, `DELETE /api/users/me`; `PATCH /me/password`; `PUT`, `DELETE /me/photo` |
+| **Medicamentos** | `GET`, `POST /api/medications`; `GET`, `PATCH`, `DELETE /{id}`; `PUT`, `DELETE /{id}/photo` |
+| **Tratamentos** | `GET`, `POST /api/treatments`; `GET`, `PATCH`, `DELETE /{id}`; `PATCH /{id}/complete` |
+| **Doses** | `GET /api/doses` (por período), `GET /api/doses/{id}`, `GET /api/treatments/{id}/doses`, `PATCH /api/doses/{id}/take`, `GET /api/doses/report` (PDF) |
+| **Histórico** | `GET /api/dose-logs` (por período), `GET /api/dose-logs/{id}` |
+
+As listagens por período aceitam até 62 dias.
