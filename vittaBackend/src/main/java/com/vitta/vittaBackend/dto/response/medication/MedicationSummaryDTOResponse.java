@@ -4,7 +4,7 @@ import com.vitta.vittaBackend.entity.Medication;
 import com.vitta.vittaBackend.enums.medication.UnitOfMeasure;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Resumo do medicamento usado dentro das respostas de tratamento, agendamento e histórico. */
+/** Resumo do medicamento usado dentro das respostas de tratamento, dose e histórico. */
 public record MedicationSummaryDTOResponse(
         @Schema(example = "1")
         Integer id,

@@ -3,19 +3,19 @@ package com.vitta.vittaBackend.service;
 import com.vitta.vittaBackend.dto.request.treatment.TreatmentDTORequest;
 import com.vitta.vittaBackend.dto.request.treatment.TreatmentUpdateDTORequest;
 import com.vitta.vittaBackend.dto.response.treatment.TreatmentDTOResponse;
-import com.vitta.vittaBackend.entity.Agendamento;
+import com.vitta.vittaBackend.entity.Dose;
 import com.vitta.vittaBackend.entity.Medication;
 import com.vitta.vittaBackend.entity.Treatment;
 import com.vitta.vittaBackend.entity.User;
 import com.vitta.vittaBackend.enums.AlertType;
 import com.vitta.vittaBackend.enums.GeneralStatus;
-import com.vitta.vittaBackend.enums.agendamento.AgendamentoStatus;
+import com.vitta.vittaBackend.enums.dose.DoseStatus;
 import com.vitta.vittaBackend.enums.medication.UnitOfMeasure;
 import com.vitta.vittaBackend.enums.treatment.FrequencyType;
 import com.vitta.vittaBackend.enums.treatment.TreatmentStatus;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
-import com.vitta.vittaBackend.repository.AgendamentoRepository;
+import com.vitta.vittaBackend.repository.DoseRepository;
 import com.vitta.vittaBackend.repository.MedicationRepository;
 import com.vitta.vittaBackend.repository.TreatmentRepository;
 import com.vitta.vittaBackend.repository.UserRepository;
@@ -56,7 +56,7 @@ class TreatmentServiceTest {
     private TreatmentRepository treatmentRepository;
 
     @Mock
-    private AgendamentoRepository agendamentoRepository;
+    private DoseRepository doseRepository;
 
     @Mock
     private MedicationRepository medicationRepository;
@@ -68,7 +68,7 @@ class TreatmentServiceTest {
     private UserRepository userRepository;
 
     @Captor
-    private ArgumentCaptor<List<Agendamento>> dosesCaptor;
+    private ArgumentCaptor<List<Dose>> dosesCaptor;
 
     private TreatmentService treatmentService;
     private User user;
@@ -77,7 +77,7 @@ class TreatmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        treatmentService = new TreatmentService(treatmentRepository, agendamentoRepository, medicationRepository,
+        treatmentService = new TreatmentService(treatmentRepository, doseRepository, medicationRepository,
                 medicationService, userRepository, new DoseScheduler(CLOCK), CLOCK);
 
         user = new User();
@@ -126,8 +126,8 @@ class TreatmentServiceTest {
     }
 
     private List<LocalDateTime> savedDoseTimes() {
-        verify(agendamentoRepository).saveAll(dosesCaptor.capture());
-        return dosesCaptor.getValue().stream().map(Agendamento::getHorarioDoAgendamento).toList();
+        verify(doseRepository).saveAll(dosesCaptor.capture());
+        return dosesCaptor.getValue().stream().map(Dose::getScheduledAt).toList();
     }
 
     @Test
@@ -168,8 +168,7 @@ class TreatmentServiceTest {
         assertEquals(TreatmentStatus.ACTIVE, response.status());
         assertEquals(List.of(TODAY.atTime(20, 0), TODAY.plusDays(1).atTime(8, 0), TODAY.plusDays(1).atTime(20, 0)), savedDoseTimes());
         dosesCaptor.getValue().forEach(dose -> {
-            assertEquals(AgendamentoStatus.PENDENTE, dose.getStatus());
-            assertEquals(AlertType.PUSH_NOTIFICATION, dose.getTipoDeAlerta());
+            assertEquals(DoseStatus.PENDING, dose.getStatus());
             assertSame(user, dose.getUser());
         });
     }
@@ -199,7 +198,7 @@ class TreatmentServiceTest {
                 createRequest(null, TODAY, TODAY, FrequencyType.INTERVAL, 8, null, null, null)));
 
         verify(treatmentRepository, never()).save(any());
-        verify(agendamentoRepository, never()).saveAll(anyList());
+        verify(doseRepository, never()).saveAll(anyList());
     }
 
     @Test
@@ -238,7 +237,7 @@ class TreatmentServiceTest {
         assertEquals("Losartana", response.name());
         assertEquals(new BigDecimal("2.5"), response.dosage());
         assertNull(response.instructions());
-        verifyNoInteractions(agendamentoRepository);
+        verifyNoInteractions(doseRepository);
     }
 
     @Test
@@ -247,11 +246,11 @@ class TreatmentServiceTest {
         givenTreatmentFound();
         givenSaveReturnsArgument();
         LocalDateTime alreadyTaken = TODAY.atTime(20, 0);
-        when(agendamentoRepository.findTimesByTreatmentIdAfter(TREATMENT_ID, NOW)).thenReturn(List.of(alreadyTaken));
+        when(doseRepository.findTimesByTreatmentIdAfter(TREATMENT_ID, NOW)).thenReturn(List.of(alreadyTaken));
 
         treatmentService.update(TREATMENT_ID, USER_ID, update(null, null, TODAY.plusDays(1), null, null, null, null, null));
 
-        verify(agendamentoRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, AgendamentoStatus.PENDENTE, NOW);
+        verify(doseRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, DoseStatus.PENDING, NOW);
         assertEquals(List.of(TODAY.plusDays(1).atTime(8, 0), TODAY.plusDays(1).atTime(20, 0)), savedDoseTimes());
     }
 
@@ -271,17 +270,15 @@ class TreatmentServiceTest {
     }
 
     @Test
-    @DisplayName("Mudar só o alerta atualiza as doses pendentes futuras, sem gerar de novo")
-    void shouldUpdateAlertOfFutureDosesOnly() {
+    @DisplayName("Mudar só o alerta altera o tratamento sem mexer nas doses")
+    void shouldUpdateAlertWithoutTouchingDoses() {
         givenTreatmentFound();
         givenSaveReturnsArgument();
 
         TreatmentDTOResponse response = treatmentService.update(TREATMENT_ID, USER_ID, update(null, null, null, null, null, null, null, AlertType.ALARM));
 
         assertEquals(AlertType.ALARM, response.alertType());
-        verify(agendamentoRepository).updateAlertTypeByTreatmentIdAndStatusAfter(TREATMENT_ID, AlertType.ALARM, AgendamentoStatus.PENDENTE, NOW);
-        verify(agendamentoRepository, never()).deleteByTreatmentIdAndStatusAfter(any(), any(), any());
-        verify(agendamentoRepository, never()).saveAll(anyList());
+        verifyNoInteractions(doseRepository);
     }
 
     @Test
@@ -305,7 +302,7 @@ class TreatmentServiceTest {
                 update(null, TODAY.plusDays(5), null, null, null, null, null, null)));
 
         assertEquals("A data de término não pode ser antes da data de início.", exception.getMessage());
-        verifyNoInteractions(agendamentoRepository);
+        verifyNoInteractions(doseRepository);
     }
 
     @Test
@@ -328,7 +325,7 @@ class TreatmentServiceTest {
 
         treatmentService.delete(TREATMENT_ID, USER_ID);
 
-        verify(agendamentoRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, AgendamentoStatus.PENDENTE, NOW);
+        verify(doseRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, DoseStatus.PENDING, NOW);
         assertEquals(TreatmentStatus.INACTIVE, treatment.getStatus());
         verify(treatmentRepository).save(treatment);
     }
@@ -341,7 +338,7 @@ class TreatmentServiceTest {
 
         treatmentService.delete(TREATMENT_ID, USER_ID);
 
-        verifyNoInteractions(agendamentoRepository);
+        verifyNoInteractions(doseRepository);
         assertEquals(TreatmentStatus.INACTIVE, treatment.getStatus());
     }
 
@@ -352,7 +349,7 @@ class TreatmentServiceTest {
 
         treatmentService.complete(TREATMENT_ID, USER_ID);
 
-        verify(agendamentoRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, AgendamentoStatus.PENDENTE, NOW);
+        verify(doseRepository).deleteByTreatmentIdAndStatusAfter(TREATMENT_ID, DoseStatus.PENDING, NOW);
         assertEquals(TreatmentStatus.COMPLETED, treatment.getStatus());
     }
 
@@ -364,13 +361,13 @@ class TreatmentServiceTest {
 
         assertThrows(BusinessRuleException.class, () -> treatmentService.complete(TREATMENT_ID, USER_ID));
 
-        verifyNoInteractions(agendamentoRepository);
+        verifyNoInteractions(doseRepository);
     }
 
     @Test
     @DisplayName("Ao tomar a última dose pendente de agora em diante, o tratamento é encerrado")
     void shouldAutoCompleteWhenNoUpcomingDoses() {
-        when(agendamentoRepository.countByTreatmentIdAndStatusFrom(TREATMENT_ID, AgendamentoStatus.PENDENTE, NOW)).thenReturn(0L);
+        when(doseRepository.countByTreatmentIdAndStatusAndScheduledAtGreaterThanEqual(TREATMENT_ID, DoseStatus.PENDING, NOW)).thenReturn(0L);
 
         treatmentService.completeIfNoUpcomingDoses(treatment);
 
@@ -381,7 +378,7 @@ class TreatmentServiceTest {
     @Test
     @DisplayName("Com dose pendente pela frente, o tratamento continua ativo")
     void shouldNotAutoCompleteWithUpcomingDoses() {
-        when(agendamentoRepository.countByTreatmentIdAndStatusFrom(eq(TREATMENT_ID), eq(AgendamentoStatus.PENDENTE), any())).thenReturn(2L);
+        when(doseRepository.countByTreatmentIdAndStatusAndScheduledAtGreaterThanEqual(eq(TREATMENT_ID), eq(DoseStatus.PENDING), any())).thenReturn(2L);
 
         treatmentService.completeIfNoUpcomingDoses(treatment);
 

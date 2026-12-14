@@ -7,10 +7,10 @@ import org.openpdf.text.pdf.PdfWriter;
 import com.vitta.vittaBackend.dto.request.medicamentoHistorico.MedicamentoHistoricoDTORequest;
 import com.vitta.vittaBackend.dto.request.medicamentoHistorico.MedicamentoHistoricoAtualizarDTORequest;
 import com.vitta.vittaBackend.dto.response.medicamentoHistorico.MedicamentoHistoricoDTOResponse;
-import com.vitta.vittaBackend.entity.Agendamento;
+import com.vitta.vittaBackend.entity.Dose;
 import com.vitta.vittaBackend.entity.MedicamentoHistorico;
 import com.vitta.vittaBackend.entity.User;
-import com.vitta.vittaBackend.repository.AgendamentoRepository;
+import com.vitta.vittaBackend.repository.DoseRepository;
 import com.vitta.vittaBackend.repository.MedicamentoHistoricoRepository;
 import com.vitta.vittaBackend.repository.UserRepository;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
@@ -32,18 +32,18 @@ import java.util.stream.Collectors;
 public class MedicamentoHistoricoService {
 
     private final MedicamentoHistoricoRepository medicamentoHistoricoRepository;
-    private final AgendamentoRepository agendamentoRepository;
+    private final DoseRepository doseRepository;
     private final UserRepository userRepository;
     private final MedicationService medicationService;
 
     public MedicamentoHistoricoService(
             MedicamentoHistoricoRepository medicamentoHistoricoRepository,
-            AgendamentoRepository agendamentoRepository,
+            DoseRepository doseRepository,
             UserRepository userRepository,
             MedicationService medicationService
     ) {
         this.medicamentoHistoricoRepository = medicamentoHistoricoRepository;
-        this.agendamentoRepository = agendamentoRepository;
+        this.doseRepository = doseRepository;
         this.userRepository = userRepository;
         this.medicationService = medicationService;
     }
@@ -74,20 +74,16 @@ public class MedicamentoHistoricoService {
     /**
      * Cadastra um novo histórico para o usuário autenticado.
      * O ID do usuário é obtido do contexto de segurança, não do DTO.
-     * @param medicamentoHistoricoDTORequest DTO com os dados do novo agendamento.
+     * @param medicamentoHistoricoDTORequest DTO com os dados do novo histórico.
      * @param userId O ID do usuário autenticado.
-     * @return O AgendamentoDTOResponse do novo agendamento.
+     * @return O histórico criado.
      */
     @Transactional
     public MedicamentoHistoricoDTOResponse cadastrarMedicamentoHistorico(MedicamentoHistoricoDTORequest medicamentoHistoricoDTORequest, Integer userId) {
 
-        Agendamento agendamento = agendamentoRepository.listarAgendamentoPorId(
-                medicamentoHistoricoDTORequest.getAgendamentoId(),
-                userId
-        );
-        if (agendamento == null) {
-            throw new ResourceNotFoundException("Agendamento não encontrado.");
-        }
+        Dose dose = doseRepository.findByIdAndUserIdAndTreatmentStatusIn(
+                        medicamentoHistoricoDTORequest.getDoseId(), userId, TreatmentService.VISIBLE)
+                .orElseThrow(() -> new ResourceNotFoundException(DoseService.NOT_FOUND));
 
         User user = userRepository.getReferenceById(userId);
 
@@ -96,7 +92,7 @@ public class MedicamentoHistoricoService {
         medicamentoHistorico.setDoseTomada(medicamentoHistoricoDTORequest.getDoseTomada());
         medicamentoHistorico.setObservacao(medicamentoHistoricoDTORequest.getObservacao());
 
-        medicamentoHistorico.setAgendamento(agendamento);
+        medicamentoHistorico.setDose(dose);
         medicamentoHistorico.setUser(user);
 
         MedicamentoHistorico medicamentoHistoricoSalvo = medicamentoHistoricoRepository.save(medicamentoHistorico);
@@ -226,9 +222,9 @@ public class MedicamentoHistoricoService {
                 String nomeTratamento = "-";
                 String nomeMedicamento = "Medicamento Removido";
 
-                if(hist.getAgendamento() != null && hist.getAgendamento().getTreatment() != null) {
-                    nomeTratamento = hist.getAgendamento().getTreatment().getName();
-                    nomeMedicamento = hist.getAgendamento().getTreatment().getMedication().getName();
+                if(hist.getDose() != null && hist.getDose().getTreatment() != null) {
+                    nomeTratamento = hist.getDose().getTreatment().getName();
+                    nomeMedicamento = hist.getDose().getTreatment().getMedication().getName();
                 }
 
                 table.addCell(new Phrase(nomeTratamento, fontDados));

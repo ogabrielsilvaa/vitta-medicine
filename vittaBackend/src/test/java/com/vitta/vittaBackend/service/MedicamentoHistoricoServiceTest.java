@@ -5,7 +5,7 @@ import com.vitta.vittaBackend.dto.request.medicamentoHistorico.MedicamentoHistor
 import com.vitta.vittaBackend.dto.response.medicamentoHistorico.MedicamentoHistoricoDTOResponse;
 import com.vitta.vittaBackend.entity.*;
 import com.vitta.vittaBackend.enums.GeneralStatus;
-import com.vitta.vittaBackend.repository.AgendamentoRepository;
+import com.vitta.vittaBackend.repository.DoseRepository;
 import com.vitta.vittaBackend.repository.MedicamentoHistoricoRepository;
 import com.vitta.vittaBackend.repository.UserRepository;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,7 +42,7 @@ class MedicamentoHistoricoServiceTest {
     private MedicamentoHistoricoRepository medicamentoHistoricoRepository;
 
     @Mock
-    private AgendamentoRepository agendamentoRepository;
+    private DoseRepository doseRepository;
 
     @Mock
     private UserRepository userRepository;
@@ -54,14 +55,14 @@ class MedicamentoHistoricoServiceTest {
 
     private User userMock;
     private MedicamentoHistorico historicoMock;
-    private Agendamento agendamentoMock;
+    private Dose doseMock;
     private Treatment treatmentMock;
     private Medication medicationMock;
 
     /**
      * Configuração inicial do cenário de testes.
      * <p>
-     * Instancia objetos simulados (User, Medication, Tratamento, Agendamento e Histórico)
+     * Instancia objetos simulados (User, Medication, Tratamento, Dose e Histórico)
      * com dados válidos e relacionamentos configurados para evitar NullPointerExceptions
      * durante a geração de relatórios e validações.
      * </p>
@@ -81,15 +82,15 @@ class MedicamentoHistoricoServiceTest {
         treatmentMock.setName("Tratamento Gripe");
         treatmentMock.setMedication(medicationMock);
 
-        agendamentoMock = new Agendamento();
-        agendamentoMock.setId(30);
-        agendamentoMock.setTreatment(treatmentMock);
-        agendamentoMock.setUser(userMock);
+        doseMock = new Dose();
+        doseMock.setId(30);
+        doseMock.setTreatment(treatmentMock);
+        doseMock.setUser(userMock);
 
         historicoMock = new MedicamentoHistorico();
         historicoMock.setId(100);
         historicoMock.setUser(userMock);
-        historicoMock.setAgendamento(agendamentoMock);
+        historicoMock.setDose(doseMock);
         historicoMock.setDoseTomada(BigDecimal.valueOf(1.0));
         historicoMock.setHoraDoUso(LocalDateTime.now());
         historicoMock.setObservacao("Sem reações");
@@ -150,19 +151,19 @@ class MedicamentoHistoricoServiceTest {
     /**
      * Testa o cadastro de um novo histórico de uso.
      * <p>
-     * Verifica se o serviço valida a existência do agendamento antes de salvar o histórico.
+     * Verifica se o serviço valida a existência da dose antes de salvar o histórico.
      * </p>
      */
     @Test
     @DisplayName("Deve cadastrar novo histórico de medicamento")
     void deveCadastrarMedicamentoHistorico() {
         MedicamentoHistoricoDTORequest request = new MedicamentoHistoricoDTORequest();
-        request.setAgendamentoId(30);
+        request.setDoseId(30);
         request.setDoseTomada(BigDecimal.valueOf(1.0));
         request.setHoraDoUso(LocalDateTime.now());
         request.setObservacao("Teste");
 
-        when(agendamentoRepository.listarAgendamentoPorId(30, 1)).thenReturn(agendamentoMock);
+        when(doseRepository.findByIdAndUserIdAndTreatmentStatusIn(30, 1, TreatmentService.VISIBLE)).thenReturn(Optional.of(doseMock));
         when(userRepository.getReferenceById(1)).thenReturn(userMock);
         when(medicamentoHistoricoRepository.save(any(MedicamentoHistorico.class))).thenReturn(historicoMock);
 
@@ -173,15 +174,15 @@ class MedicamentoHistoricoServiceTest {
     }
 
     /**
-     * Testa a falha no cadastro quando o agendamento informado não existe ou não pertence ao usuário.
+     * Testa a falha no cadastro quando a dose informada não existe ou não pertence ao usuário.
      */
     @Test
-    @DisplayName("Deve falhar cadastro se agendamento não for encontrado")
-    void deveFalharCadastroAgendamentoInexistente() {
+    @DisplayName("Deve falhar cadastro se a dose não for encontrada")
+    void deveFalharCadastroDoseInexistente() {
         MedicamentoHistoricoDTORequest request = new MedicamentoHistoricoDTORequest();
-        request.setAgendamentoId(999);
+        request.setDoseId(999);
 
-        when(agendamentoRepository.listarAgendamentoPorId(999, 1)).thenReturn(null);
+        when(doseRepository.findByIdAndUserIdAndTreatmentStatusIn(999, 1, TreatmentService.VISIBLE)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> {
             medicamentoHistoricoService.cadastrarMedicamentoHistorico(request, 1);

@@ -38,6 +38,9 @@ public final class ApiErrorResponses {
     public static final String TREATMENT_NOT_ACTIVE = PREFIX + "TreatmentNotActive";
     public static final String TREATMENT_SCHEDULE = PREFIX + "TreatmentSchedule";
     public static final String TREATMENT_UPDATE_REJECTED = PREFIX + "TreatmentUpdateRejected";
+    public static final String DOSE_NOT_FOUND = PREFIX + "DoseNotFound";
+    public static final String DOSE_PERIOD = PREFIX + "DosePeriod";
+    public static final String DOSE_TAKE_REJECTED = PREFIX + "DoseTakeRejected";
 
     private static final String PROBLEM_SCHEMA = "ProblemDetail";
     private static final String PROBLEM_JSON = "application/problem+json";
@@ -78,6 +81,12 @@ public final class ApiErrorResponses {
         add(components, TREATMENT_UPDATE_REJECTED, "Tratamento já encerrado; término antes do início; duração acima de 1 ano; "
                         + "nenhuma dose ficaria agendada; ou intervalo/horários que não combinam com a frequência do tratamento.",
                 problem(422, "Operação não permitida", "Os horários só valem para tratamento de \"horários fixos\".", "/api/treatments/1", null));
+        add(components, DOSE_NOT_FOUND, "A dose não existe, é de um tratamento excluído ou é de outro usuário.",
+                problem(404, "Não encontrado", "Dose não encontrada.", "/api/doses/1", null));
+        add(components, DOSE_PERIOD, "A data final é antes da inicial, ou o período passa de 62 dias.",
+                problem(422, "Operação não permitida", "Escolha um período de até 62 dias.", "/api/doses", null));
+        add(components, DOSE_TAKE_REJECTED, "A dose já foi tomada, ou faltam mais de 2 horas para o horário dela.",
+                problem(422, "Operação não permitida", "Esta dose já foi marcada como tomada.", "/api/doses/1/take", null));
         add(components, PHOTO_MISSING, "O arquivo enviado está vazio.",
                 problem(422, "Operação não permitida", "Nenhuma foto foi enviada.", "/api/users/me/photo", null));
         add(components, PHOTO_TOO_LARGE, "Foto acima de 5 MB.",
