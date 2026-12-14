@@ -8,7 +8,6 @@ import com.vitta.vittaBackend.exception.SessionExpiredException;
 import com.vitta.vittaBackend.repository.security.RefreshTokenRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +30,7 @@ public class RefreshTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
-    /** Quanto tempo tokens vencidos, usados ou revogados ficam no banco antes da limpeza diária. */
+    /** Quanto tempo tokens vencidos, usados ou revogados ficam no banco; os usados servem à detecção de reuso. */
     private static final Duration RETENTION = Duration.ofDays(7);
 
     private final RefreshTokenRepository refreshTokenRepository;
@@ -47,15 +46,21 @@ public class RefreshTokenService {
     public record Rotation(User user, UUID sessionId, String refreshToken) {
     }
 
-    /** Cria o primeiro refresh token de uma sessão e devolve o token em texto. */
+    /**
+     * Cria um refresh token na sessão e devolve o token em texto. Antes, apaga os tokens do mesmo usuário
+     * vencidos, usados ou revogados há mais de 7 dias: a limpeza acontece no login e na renovação, sem job.
+     */
+    @Transactional
     public String issue(User user, UUID sessionId) {
+        Instant now = Instant.now();
+        refreshTokenRepository.deleteObsoleteByUser(user.getId(), now.minus(RETENTION));
+
         String rawToken = generateRawToken();
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setSessionId(sessionId);
         refreshToken.setTokenHash(hash(rawToken));
-        Instant now = Instant.now();
         refreshToken.setCreatedAt(now);
         refreshToken.setExpiresAt(now.plus(refreshTtl));
         refreshTokenRepository.save(refreshToken);
@@ -114,14 +119,6 @@ public class RefreshTokenService {
     public boolean isSessionActive(UUID sessionId) {
         return refreshTokenRepository
                 .existsBySessionIdAndUsedAtIsNullAndRevokedAtIsNullAndExpiresAtAfter(sessionId, Instant.now());
-    }
-
-    /** Todo dia às 3h apaga tokens vencidos, usados ou revogados há mais de 7 dias. */
-    @Scheduled(cron = "0 0 3 * * *", zone = "America/Sao_Paulo")
-    @Transactional
-    public void purgeObsolete() {
-        int deleted = refreshTokenRepository.deleteObsolete(Instant.now().minus(RETENTION));
-        log.info("Limpeza de refresh tokens: {} removidos", deleted);
     }
 
     private void revokeAfterReuse(User user, Instant now) {
