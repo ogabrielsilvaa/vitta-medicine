@@ -19,12 +19,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-import static com.vitta.vittaBackend.service.DoseSchedulerTest.CLOCK;
 import static com.vitta.vittaBackend.service.DoseSchedulerTest.NOW;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -46,7 +44,7 @@ class DoseLogServiceTest {
 
     @BeforeEach
     void setUp() {
-        doseLogService = new DoseLogService(doseLogRepository, medicationService, CLOCK);
+        doseLogService = new DoseLogService(doseLogRepository, medicationService);
 
         User user = new User();
         user.setId(USER_ID);
@@ -139,27 +137,5 @@ class DoseLogServiceTest {
         ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class, () -> doseLogService.get(LOG_ID, USER_ID));
 
         assertEquals(DoseLogService.NOT_FOUND, ex.getMessage());
-    }
-
-    @Test
-    @DisplayName("PDF do mês atual busca do dia 1 ao início do mês seguinte")
-    void shouldGenerateMonthlyPdfForCurrentMonth() {
-        when(doseLogRepository.findAllOfUserBetween(USER_ID, TreatmentService.VISIBLE,
-                LocalDate.of(2026, 12, 1).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
-                .thenReturn(List.of(log));
-
-        byte[] pdf = doseLogService.generateMonthlyPdf(USER_ID);
-
-        assertTrue(new String(pdf, 0, 5, StandardCharsets.US_ASCII).startsWith("%PDF"));
-    }
-
-    @Test
-    @DisplayName("PDF sem registros no mês é gerado com aviso")
-    void shouldGenerateEmptyMonthlyPdf() {
-        when(doseLogRepository.findAllOfUserBetween(eq(USER_ID), eq(TreatmentService.VISIBLE), any(), any())).thenReturn(List.of());
-
-        byte[] pdf = doseLogService.generateMonthlyPdf(USER_ID);
-
-        assertTrue(pdf.length > 0);
     }
 }
