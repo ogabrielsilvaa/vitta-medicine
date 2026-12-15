@@ -18,6 +18,8 @@ import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.treatment.support.DoseScheduler;
 import com.vitta.vittaBackend.user.UserRepository;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -37,6 +39,8 @@ import static com.vitta.vittaBackend.shared.TextNormalizer.trimToNull;
  */
 @Service
 public class TreatmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(TreatmentService.class);
 
     static final int MAX_DURATION_YEARS = 1;
     static final String NOT_FOUND = "Tratamento não encontrado.";
@@ -118,6 +122,8 @@ public class TreatmentService {
 
         Treatment saved = treatmentRepository.save(treatment);
         doseRepository.saveAll(newDoses(saved, schedule));
+        log.info("[TRATAMENTO] - Tratamento criado | treatmentId={} medicationId={} doses={}",
+                saved.getId(), medication.getId(), schedule.size());
         return toResponse(saved);
     }
 
@@ -154,6 +160,8 @@ public class TreatmentService {
             }
             checkDuration(treatment);
             replaceFutureDoses(treatment, LocalDateTime.now(clock));
+        } else {
+            log.debug("[TRATAMENTO] - Tratamento atualizado | treatmentId={}", treatmentId);
         }
 
         return toResponse(treatmentRepository.save(treatment));
@@ -163,11 +171,13 @@ public class TreatmentService {
     @Transactional
     public void delete(Integer treatmentId, Integer userId) {
         Treatment treatment = findVisible(treatmentId, userId);
+        int removed = 0;
         if (treatment.getStatus() == TreatmentStatus.ACTIVE) {
-            deleteFutureDoses(treatment, LocalDateTime.now(clock));
+            removed = deleteFutureDoses(treatment, LocalDateTime.now(clock));
         }
         treatment.setStatus(TreatmentStatus.INACTIVE);
         treatmentRepository.save(treatment);
+        log.info("[TRATAMENTO] - Tratamento excluído | treatmentId={} futureDosesRemoved={}", treatmentId, removed);
     }
 
     /**
@@ -178,9 +188,10 @@ public class TreatmentService {
     @Transactional
     public void complete(Integer treatmentId, Integer userId) {
         Treatment treatment = findActive(treatmentId, userId);
-        deleteFutureDoses(treatment, LocalDateTime.now(clock));
+        int removed = deleteFutureDoses(treatment, LocalDateTime.now(clock));
         treatment.setStatus(TreatmentStatus.COMPLETED);
         treatmentRepository.save(treatment);
+        log.info("[TRATAMENTO] - Tratamento encerrado | treatmentId={} futureDosesRemoved={}", treatmentId, removed);
     }
 
     /** Chamado ao tomar uma dose: encerra o tratamento ativo que não tem mais dose pendente daqui em diante. */
@@ -194,6 +205,7 @@ public class TreatmentService {
         if (upcoming == 0) {
             treatment.setStatus(TreatmentStatus.COMPLETED);
             treatmentRepository.save(treatment);
+            log.info("[TRATAMENTO] - Tratamento encerrado após a última dose | treatmentId={}", treatment.getId());
         }
     }
 
@@ -254,7 +266,7 @@ public class TreatmentService {
 
     /** Troca as pendentes futuras pela nova agenda, sem duplicar horário de dose futura que já foi tomada. */
     private void replaceFutureDoses(Treatment treatment, LocalDateTime now) {
-        deleteFutureDoses(treatment, now);
+        int removed = deleteFutureDoses(treatment, now);
         Set<LocalDateTime> kept = new HashSet<>(doseRepository.findTimesByTreatmentIdAfter(treatment.getId(), now));
         List<LocalDateTime> schedule = doseScheduler.schedule(treatment).stream()
                 .filter(time -> !kept.contains(time))
@@ -263,10 +275,12 @@ public class TreatmentService {
             throw new BusinessRuleException(NO_DOSES);
         }
         doseRepository.saveAll(newDoses(treatment, schedule));
+        log.info("[TRATAMENTO] - Agenda do tratamento alterada | treatmentId={} removed={} created={}",
+                treatment.getId(), removed, schedule.size());
     }
 
-    private void deleteFutureDoses(Treatment treatment, LocalDateTime now) {
-        doseRepository.deleteByTreatmentIdAndStatusAfter(treatment.getId(), DoseStatus.PENDING, now);
+    private int deleteFutureDoses(Treatment treatment, LocalDateTime now) {
+        return doseRepository.deleteByTreatmentIdAndStatusAfter(treatment.getId(), DoseStatus.PENDING, now);
     }
 
     private static List<Dose> newDoses(Treatment treatment, List<LocalDateTime> schedule) {

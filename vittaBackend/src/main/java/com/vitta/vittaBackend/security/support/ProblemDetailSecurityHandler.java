@@ -5,6 +5,8 @@ import com.vitta.vittaBackend.exception.ProblemDetails;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -20,6 +22,8 @@ import java.nio.charset.StandardCharsets;
 
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ProblemDetailSecurityHandler.class);
 
     private final ObjectMapper objectMapper;
 
@@ -37,6 +41,7 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
+        log.warn("[SEGURANCA] - Acesso negado | method={} path={}", request.getMethod(), request.getRequestURI());
         write(request, response, ProblemDetails.of(HttpStatus.FORBIDDEN));
     }
 

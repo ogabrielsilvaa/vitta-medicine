@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,12 +19,14 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     private MockMvc mockMvc;
@@ -98,11 +103,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void deveRetornar500SemExporDetalhesTecnicos() throws Exception {
+    void deveRetornar500SemExporDetalhesTecnicos(CapturedOutput output) throws Exception {
         mockMvc.perform(get("/fake/unexpected"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.detail").value("Ocorreu um erro inesperado. Tente novamente em alguns instantes."))
                 .andExpect(content().string(not(containsString("NullPointer"))));
+        assertTrue(
+                output.getOut().contains("[ERRO] - Erro inesperado | method=GET path=/fake/unexpected"));
     }
 
     record FakeRequest(@NotBlank(message = "O nome é obrigatório.") String nome) {

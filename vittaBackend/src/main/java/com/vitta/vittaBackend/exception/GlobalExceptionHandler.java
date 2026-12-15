@@ -1,6 +1,7 @@
 package com.vitta.vittaBackend.exception;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -15,6 +16,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -33,7 +35,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(EntityNotFoundException.class)
     public ProblemDetail handleEntityNotFound(EntityNotFoundException ex) {
-        log.warn("Entidade não encontrada: {}", ex.getMessage());
+        log.warn("[ERRO] - Entidade não encontrada | message={}", ex.getMessage());
         return ProblemDetails.of(HttpStatus.NOT_FOUND);
     }
 
@@ -43,19 +45,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("[SEGURANCA] - Acesso negado | method={} path={}", request.getMethod(), request.getRequestURI());
         return ProblemDetails.of(HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        log.warn("Argumento inválido: {}", ex.getMessage());
+        log.warn("[ERRO] - Argumento inválido | message={}", ex.getMessage());
         return ProblemDetails.of(HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(Exception.class)
-    public ProblemDetail handleUnexpected(Exception ex) {
-        log.error("Erro inesperado", ex);
+    public ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("[ERRO] - Erro inesperado | method={} path={}", request.getMethod(), request.getRequestURI(), ex);
         return ProblemDetails.of(HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
@@ -79,7 +82,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return super.handleExceptionInternal(ex, body, headers, statusCode, request);
         }
         if (statusCode.is5xxServerError()) {
-            log.error("Erro interno tratado pelo Spring MVC", ex);
+            HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+            log.error("[ERRO] - Erro interno tratado pelo Spring MVC | method={} path={}",
+                    servletRequest.getMethod(), servletRequest.getRequestURI(), ex);
+        } else {
+            log.debug("[ERRO] - Requisição recusada pelo Spring MVC | status={} type={}",
+                    statusCode.value(), ex.getClass().getSimpleName());
         }
         return super.handleExceptionInternal(ex, ProblemDetails.of(statusCode), headers, statusCode, request);
     }

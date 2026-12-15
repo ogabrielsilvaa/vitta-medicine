@@ -14,6 +14,8 @@ import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.User;
 import com.vitta.vittaBackend.user.UserRepository;
 import com.vitta.vittaBackend.user.enums.UserStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -34,6 +36,8 @@ import java.util.Map;
  */
 @Service
 public class DoseReportService {
+
+    private static final Logger log = LoggerFactory.getLogger(DoseReportService.class);
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -58,7 +62,12 @@ public class DoseReportService {
 
     /** @throws com.vitta.vittaBackend.exception.BusinessRuleException se o período estiver invertido ou passar de 62 dias */
     public byte[] generatePdf(Integer userId, LocalDate from, LocalDate to) {
-        return renderer.render(build(userId, from, to));
+        long start = System.nanoTime();
+        DoseReport report = build(userId, from, to);
+        byte[] pdf = renderer.render(report);
+        log.info("[RELATORIO] - Relatório gerado | from={} to={} doses={} durationMs={}",
+                from, to, report.totals().expected(), (System.nanoTime() - start) / 1_000_000);
+        return pdf;
     }
 
     DoseReport build(Integer userId, LocalDate from, LocalDate to) {
