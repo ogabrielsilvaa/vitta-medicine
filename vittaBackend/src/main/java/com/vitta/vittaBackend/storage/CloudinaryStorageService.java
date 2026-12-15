@@ -58,7 +58,9 @@ public class CloudinaryStorageService implements StorageService {
 
         try {
             Map<?, ?> result = cloudinary.uploader().upload(content, options);
-            return (String) result.get("public_id");
+            String publicId = (String) result.get("public_id");
+            log.debug("[FOTO] - Imagem enviada ao Cloudinary | folder={} publicId={}", folder, publicId);
+            return publicId;
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Falha ao enviar a imagem para o Cloudinary", e);
         }
@@ -88,7 +90,7 @@ public class CloudinaryStorageService implements StorageService {
         try {
             Map<?, ?> result = cloudinary.uploader().destroy(publicId, options);
             if (!"ok".equals(result.get("result"))) {
-                log.warn("Imagem {} não foi excluída do Cloudinary: {}", publicId, result.get("result"));
+                log.warn("[FOTO] - Imagem não foi excluída do Cloudinary | publicId={} result={}", publicId, result.get("result"));
             }
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Falha ao excluir a imagem do Cloudinary", e);
@@ -100,7 +102,7 @@ public class CloudinaryStorageService implements StorageService {
         try {
             deleteImage(publicId);
         } catch (RuntimeException e) {
-            log.warn("Não foi possível excluir a imagem {} do Cloudinary", publicId, e);
+            log.warn("[FOTO] - Não foi possível excluir a imagem do Cloudinary | publicId={}", publicId, e);
         }
     }
 

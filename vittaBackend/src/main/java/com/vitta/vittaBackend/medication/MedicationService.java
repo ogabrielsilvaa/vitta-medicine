@@ -12,6 +12,8 @@ import com.vitta.vittaBackend.storage.enums.ImageFolder;
 import com.vitta.vittaBackend.treatment.TreatmentRepository;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -25,6 +27,8 @@ import static com.vitta.vittaBackend.shared.TextNormalizer.trimToNull;
  */
 @Service
 public class MedicationService {
+
+    private static final Logger log = LoggerFactory.getLogger(MedicationService.class);
 
     private final MedicationRepository medicationRepository;
     private final TreatmentRepository treatmentRepository;
@@ -67,7 +71,9 @@ public class MedicationService {
         medication.setUnitOfMeasure(request.unitOfMeasure());
         medication.setUser(userRepository.getReferenceById(userId));
 
-        return toResponse(medicationRepository.save(medication));
+        Medication saved = medicationRepository.save(medication);
+        log.info("[MEDICAMENTO] - Medicamento criado | medicationId={}", saved.getId());
+        return toResponse(saved);
     }
 
     /**
@@ -96,7 +102,9 @@ public class MedicationService {
             medication.setUnitOfMeasure(request.unitOfMeasure());
         }
 
-        return toResponse(medicationRepository.save(medication));
+        Medication saved = medicationRepository.save(medication);
+        log.debug("[MEDICAMENTO] - Medicamento atualizado | medicationId={}", medicationId);
+        return toResponse(saved);
     }
 
     /**
@@ -113,6 +121,7 @@ public class MedicationService {
 
         medication.setStatus(MedicationStatus.INACTIVE);
         medicationRepository.save(medication);
+        log.info("[MEDICAMENTO] - Medicamento excluído | medicationId={}", medicationId);
     }
 
     /**
@@ -135,6 +144,7 @@ public class MedicationService {
         if (oldPublicId != null) {
             storageService.deleteImageQuietly(oldPublicId);
         }
+        log.debug("[MEDICAMENTO] - Foto atualizada | medicationId={}", medicationId);
         return toResponse(medication);
     }
 
@@ -149,6 +159,7 @@ public class MedicationService {
         medication.setPhotoPublicId(null);
         medicationRepository.save(medication);
         storageService.deleteImageQuietly(publicId);
+        log.debug("[MEDICAMENTO] - Foto removida | medicationId={}", medicationId);
     }
 
     /** Resumo para as respostas de outras entidades; {@code null} se não houver medicamento. */

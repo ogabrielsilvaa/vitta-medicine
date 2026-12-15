@@ -51,7 +51,10 @@ public class RefreshTokenService {
     @Transactional
     public String issue(User user, UUID sessionId) {
         Instant now = Instant.now();
-        refreshTokenRepository.deleteObsoleteByUser(user.getId(), now.minus(RETENTION));
+        int deleted = refreshTokenRepository.deleteObsoleteByUser(user.getId(), now.minus(RETENTION));
+        if (deleted > 0) {
+            log.debug("[AUTENTICACAO] - Refresh tokens antigos apagados | userId={} deleted={}", user.getId(), deleted);
+        }
 
         String rawToken = generateRawToken();
 
@@ -75,18 +78,24 @@ public class RefreshTokenService {
      */
     @Transactional(noRollbackFor = SessionExpiredException.class)
     public Rotation rotate(String rawToken) {
-        RefreshToken current = refreshTokenRepository.findByTokenHashWithUser(hash(rawToken))
-                .orElseThrow(SessionExpiredException::new);
+        RefreshToken current = refreshTokenRepository.findByTokenHashWithUser(hash(rawToken)).orElse(null);
+        if (current == null) {
+            throw refused("UNKNOWN_TOKEN", null);
+        }
         Instant now = Instant.now();
         User user = current.getUser();
 
         if (current.getUsedAt() != null) {
             revokeAfterReuse(user, now);
         }
-        if (current.getRevokedAt() != null
-                || !current.getExpiresAt().isAfter(now)
-                || user.getStatus() != UserStatus.ACTIVE) {
-            throw new SessionExpiredException();
+        if (current.getRevokedAt() != null) {
+            throw refused("REVOKED", user);
+        }
+        if (!current.getExpiresAt().isAfter(now)) {
+            throw refused("EXPIRED", user);
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw refused("INACTIVE_ACCOUNT", user);
         }
         if (refreshTokenRepository.markUsed(current.getId(), now) == 0) {
             revokeAfterReuse(user, now);
@@ -100,7 +109,10 @@ public class RefreshTokenService {
     @Transactional
     public void revokeSession(String rawToken) {
         refreshTokenRepository.findByTokenHashWithUser(hash(rawToken))
-                .ifPresent(token -> refreshTokenRepository.revokeSession(token.getSessionId(), Instant.now()));
+                .ifPresentOrElse(token -> {
+                    refreshTokenRepository.revokeSession(token.getSessionId(), Instant.now());
+                    log.info("[AUTENTICACAO] - Logout realizado | userId={} sessionId={}", token.getUser().getId(), token.getSessionId());
+                }, () -> log.debug("[AUTENTICACAO] - Logout com refresh token desconhecido"));
     }
 
     @Transactional
@@ -120,9 +132,14 @@ public class RefreshTokenService {
     }
 
     private void revokeAfterReuse(User user, Instant now) {
-        log.warn("Refresh token reusado para o usuário {}: todas as sessões foram encerradas", user.getId());
-        refreshTokenRepository.revokeAllByUser(user.getId(), now);
+        int revoked = refreshTokenRepository.revokeAllByUser(user.getId(), now);
+        log.warn("[AUTENTICACAO] - Refresh token reusado, todas as sessões encerradas | userId={} tokensRevoked={}", user.getId(), revoked);
         throw new SessionExpiredException();
+    }
+
+    private static SessionExpiredException refused(String reason, User user) {
+        log.debug("[AUTENTICACAO] - Renovação recusada | reason={} userId={}", reason, user != null ? user.getId() : null);
+        return new SessionExpiredException();
     }
 
     private String generateRawToken() {

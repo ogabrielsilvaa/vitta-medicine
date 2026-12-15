@@ -13,6 +13,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -24,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class RefreshTokenServiceTest {
 
     private static final Duration REFRESH_TTL = Duration.ofDays(60);
@@ -109,15 +111,18 @@ class RefreshTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Reuso de token já trocado deve encerrar todas as sessões do usuário")
-    void shouldRevokeAllSessionsOnReuse() {
+    @DisplayName("Reuso de token já trocado deve encerrar todas as sessões do usuário e gerar aviso")
+    void shouldRevokeAllSessionsOnReuse(CapturedOutput output) {
         RefreshToken current = storedToken("refresh-1");
         current.setUsedAt(Instant.now().minus(Duration.ofMinutes(5)));
+        when(refreshTokenRepository.revokeAllByUser(eq(1), any(Instant.class))).thenReturn(3);
 
         assertThrows(SessionExpiredException.class, () -> refreshTokenService.rotate("refresh-1"));
         verify(refreshTokenRepository).revokeAllByUser(eq(1), any(Instant.class));
         verify(refreshTokenRepository, never()).markUsed(any(), any());
         verify(refreshTokenRepository, never()).save(any());
+        assertTrue(output.getOut().contains("WARN"));
+        assertTrue(output.getOut().contains("[AUTENTICACAO] - Refresh token reusado, todas as sessões encerradas | userId=1 tokensRevoked=3"));
     }
 
     @Test

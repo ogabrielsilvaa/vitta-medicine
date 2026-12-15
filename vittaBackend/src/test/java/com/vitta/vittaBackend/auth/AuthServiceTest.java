@@ -8,6 +8,7 @@ import com.vitta.vittaBackend.exception.SessionExpiredException;
 import com.vitta.vittaBackend.security.JwtTokenService;
 import com.vitta.vittaBackend.security.support.UserDetailsImpl;
 import com.vitta.vittaBackend.user.User;
+import com.vitta.vittaBackend.user.UserRepository;
 import com.vitta.vittaBackend.user.UserService;
 import com.vitta.vittaBackend.user.dto.UserDTOResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,20 +20,26 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class AuthServiceTest {
 
     @Mock
@@ -46,6 +53,9 @@ class AuthServiceTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private UserRepository userRepository;
 
     @Mock
     private DoseRetentionService doseRetentionService;
@@ -89,8 +99,8 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Falha na limpeza dos dados antigos não impede o login")
-    void shouldLoginEvenIfRetentionFails() {
+    @DisplayName("Falha na limpeza dos dados antigos não impede o login e gera aviso com o id do usuário")
+    void shouldLoginEvenIfRetentionFails(CapturedOutput output) {
         Authentication authentication = mock(Authentication.class);
         when(authentication.getPrincipal()).thenReturn(new UserDetailsImpl(user));
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(authentication);
@@ -102,17 +112,47 @@ class AuthServiceTest {
 
         assertEquals("access-1", response.accessToken());
         assertEquals("refresh-1", response.refreshToken());
+        assertTrue(output.getOut().contains("WARN"));
+        assertTrue(output.getOut().contains("[RETENCAO] - Falha na limpeza dos dados antigos | userId=1"));
     }
 
     @Test
-    @DisplayName("Credenciais inválidas não abrem sessão")
-    void shouldNotOpenSessionWithBadCredentials() {
+    @DisplayName("Credenciais inválidas não abrem sessão e geram aviso com o id da conta, sem o e-mail")
+    void shouldNotOpenSessionWithBadCredentials(CapturedOutput output) {
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenThrow(new BadCredentialsException("inválidas"));
+        when(userRepository.findByEmail("joao@email.com")).thenReturn(Optional.of(user));
 
         assertThrows(BadCredentialsException.class,
                 () -> authService.login(new LoginDTORequest("joao@email.com", "errada")));
         verifyNoInteractions(jwtTokenService, refreshTokenService, doseRetentionService);
+        assertTrue(output.getOut().contains("[AUTENTICACAO] - Login recusado | userId=1 reason=WRONG_PASSWORD"));
+        assertFalse(output.getOut().contains("joao@email.com"));
+    }
+
+    @Test
+    @DisplayName("Login com e-mail não cadastrado gera aviso sem id de conta")
+    void shouldLogUnknownEmailOnLogin(CapturedOutput output) {
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new BadCredentialsException("inválidas"));
+        when(userRepository.findByEmail("ninguem@email.com")).thenReturn(Optional.empty());
+
+        assertThrows(BadCredentialsException.class,
+                () -> authService.login(new LoginDTORequest("ninguem@email.com", "errada")));
+        assertTrue(output.getOut().contains("[AUTENTICACAO] - Login recusado | userId=null reason=UNKNOWN_EMAIL"));
+        assertFalse(output.getOut().contains("ninguem@email.com"));
+    }
+
+    @Test
+    @DisplayName("Login de conta excluída gera aviso com o id da conta")
+    void shouldLogInactiveAccountOnLogin(CapturedOutput output) {
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new DisabledException("inativa"));
+        when(userRepository.findByEmail("joao@email.com")).thenReturn(Optional.of(user));
+
+        assertThrows(DisabledException.class,
+                () -> authService.login(new LoginDTORequest("joao@email.com", "senha1234")));
+        assertTrue(output.getOut().contains("[AUTENTICACAO] - Login recusado | userId=1 reason=INACTIVE_ACCOUNT"));
     }
 
     @Test

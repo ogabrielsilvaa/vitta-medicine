@@ -12,6 +12,8 @@ import com.vitta.vittaBackend.treatment.TreatmentService;
 import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -30,6 +32,8 @@ import static com.vitta.vittaBackend.shared.TextNormalizer.trimToNull;
  */
 @Service
 public class DoseService {
+
+    private static final Logger log = LoggerFactory.getLogger(DoseService.class);
 
     static final Duration EARLIEST_TAKE = Duration.ofHours(2);
     static final String NOT_FOUND = "Dose não encontrada.";
@@ -101,16 +105,17 @@ public class DoseService {
         BigDecimal takenDose = request != null && request.takenDose() != null ? request.takenDose() : dose.getTreatment().getDosage();
         String notes = request != null ? trimToNull(request.notes()) : null;
 
-        DoseLog log = new DoseLog();
-        log.setDose(dose);
-        log.setUser(dose.getUser());
-        log.setTakenAt(now);
-        log.setTakenDose(takenDose);
-        log.setNotes(notes);
+        DoseLog doseLog = new DoseLog();
+        doseLog.setDose(dose);
+        doseLog.setUser(dose.getUser());
+        doseLog.setTakenAt(now);
+        doseLog.setTakenDose(takenDose);
+        doseLog.setNotes(notes);
 
-        dose.setDoseLog(log);
+        dose.setDoseLog(doseLog);
         dose.setStatus(DoseStatus.TAKEN);
         Dose saved = doseRepository.save(dose);
+        log.info("[DOSE] - Dose tomada | doseId={} treatmentId={}", saved.getId(), saved.getTreatment().getId());
 
         treatmentService.completeIfNoUpcomingDoses(saved.getTreatment());
         return toResponse(saved, now);

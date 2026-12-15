@@ -14,6 +14,8 @@ import com.vitta.vittaBackend.user.dto.UserDTOResponse;
 import com.vitta.vittaBackend.user.dto.UserPasswordUpdateDTORequest;
 import com.vitta.vittaBackend.user.dto.UserUpdateDTORequest;
 import com.vitta.vittaBackend.user.enums.UserStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +33,8 @@ import static com.vitta.vittaBackend.shared.TextNormalizer.normalizeEmail;
  */
 @Service
 public class UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -71,7 +75,13 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setStatus(UserStatus.ACTIVE);
 
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (existing.isPresent()) {
+            log.info("[USUARIO] - Conta reativada | userId={}", saved.getId());
+        } else {
+            log.info("[USUARIO] - Conta criada | userId={}", saved.getId());
+        }
+        return toResponse(saved);
     }
 
     public UserDTOResponse getProfile(Integer userId) {
@@ -89,7 +99,9 @@ public class UserService {
             user.setPhone(normalizePhone(request.phone()));
         }
 
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        log.debug("[USUARIO] - Perfil atualizado | userId={}", userId);
+        return toResponse(saved);
     }
 
     /**
@@ -107,6 +119,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         refreshTokenService.revokeAllExcept(userId, currentSessionId);
+        log.info("[USUARIO] - Senha alterada, outras sessões encerradas | userId={}", userId);
     }
 
     /** Exclusão lógica: a conta fica {@code INACTIVE}, mantém dados e foto, e todas as sessões são encerradas. */
@@ -115,6 +128,7 @@ public class UserService {
         user.setStatus(UserStatus.INACTIVE);
         userRepository.save(user);
         refreshTokenService.revokeAll(userId);
+        log.info("[USUARIO] - Conta excluída | userId={}", userId);
     }
 
     /**
@@ -137,6 +151,7 @@ public class UserService {
         if (oldPublicId != null) {
             storageService.deleteImageQuietly(oldPublicId);
         }
+        log.debug("[USUARIO] - Foto atualizada | userId={}", userId);
         return toResponse(user);
     }
 
@@ -151,6 +166,7 @@ public class UserService {
         user.setPhotoPublicId(null);
         userRepository.save(user);
         storageService.deleteImageQuietly(publicId);
+        log.debug("[USUARIO] - Foto removida | userId={}", userId);
     }
 
     /** Monta a resposta gerando a URL assinada da foto a cada chamada (a URL nunca é guardada). */
