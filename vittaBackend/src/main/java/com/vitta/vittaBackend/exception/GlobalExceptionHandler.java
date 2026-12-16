@@ -1,5 +1,7 @@
 package com.vitta.vittaBackend.exception;
 
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -27,6 +29,12 @@ import java.util.Map;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final ErrorLogService errorLogService;
+
+    public GlobalExceptionHandler(ErrorLogService errorLogService) {
+        this.errorLogService = errorLogService;
+    }
 
     @ExceptionHandler(ApiException.class)
     public ProblemDetail handleApiException(ApiException ex) {
@@ -59,6 +67,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("[ERRO] - Erro inesperado | method={} path={}", request.getMethod(), request.getRequestURI(), ex);
+        errorLogService.record(ErrorSource.REQUEST, ex);
         return ProblemDetails.of(HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
@@ -85,6 +94,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
             log.error("[ERRO] - Erro interno tratado pelo Spring MVC | method={} path={}",
                     servletRequest.getMethod(), servletRequest.getRequestURI(), ex);
+            errorLogService.record(ErrorSource.REQUEST, ex);
         } else {
             log.debug("[ERRO] - Requisição recusada pelo Spring MVC | status={} type={}",
                     statusCode.value(), ex.getClass().getSimpleName());

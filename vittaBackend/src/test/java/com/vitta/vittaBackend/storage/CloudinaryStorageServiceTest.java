@@ -2,6 +2,8 @@ package com.vitta.vittaBackend.storage;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.UnsupportedFileTypeException;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
@@ -29,6 +31,7 @@ class CloudinaryStorageServiceTest {
 
     private Cloudinary cloudinary;
     private Uploader uploader;
+    private ErrorLogService errorLogService;
     private CloudinaryStorageService storageService;
 
     @BeforeEach
@@ -38,7 +41,8 @@ class CloudinaryStorageServiceTest {
         cloudinary.config.analytics = false;
         uploader = mock(Uploader.class);
         doReturn(uploader).when(cloudinary).uploader();
-        storageService = new CloudinaryStorageService(cloudinary, "vitta/dev");
+        errorLogService = mock(ErrorLogService.class);
+        storageService = new CloudinaryStorageService(cloudinary, "vitta/dev", errorLogService);
     }
 
     private static MockMultipartFile file(byte[] content) {
@@ -139,5 +143,6 @@ class CloudinaryStorageServiceTest {
 
         assertDoesNotThrow(() -> storageService.deleteImageQuietly("id"));
         verify(uploader).destroy(eq("id"), anyMap());
+        verify(errorLogService).record(eq(ErrorSource.PHOTO_DELETE), any(IllegalStateException.class));
     }
 }

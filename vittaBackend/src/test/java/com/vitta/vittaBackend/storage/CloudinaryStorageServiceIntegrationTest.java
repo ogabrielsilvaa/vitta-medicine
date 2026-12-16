@@ -1,5 +1,6 @@
 package com.vitta.vittaBackend.storage;
 
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
 
 import com.cloudinary.Cloudinary;
@@ -23,6 +24,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * Usa a conta real do Cloudinary. Só roda quando CLOUDINARY_URL está definida (variável de ambiente ou .env).
@@ -41,7 +43,7 @@ class CloudinaryStorageServiceIntegrationTest {
         cloudinary = new Cloudinary(url.get());
         cloudinary.config.secure = true;
         cloudinary.config.analytics = false;
-        storageService = new CloudinaryStorageService(cloudinary, "vitta/test");
+        storageService = new CloudinaryStorageService(cloudinary, "vitta/test", mock(ErrorLogService.class));
     }
 
     @Test

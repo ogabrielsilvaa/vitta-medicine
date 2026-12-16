@@ -4,6 +4,8 @@ import com.vitta.vittaBackend.auth.RefreshTokenService.Rotation;
 import com.vitta.vittaBackend.auth.dto.AuthDTOResponse;
 import com.vitta.vittaBackend.auth.dto.LoginDTORequest;
 import com.vitta.vittaBackend.dose.DoseRetentionService;
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import com.vitta.vittaBackend.security.JwtTokenService;
 import com.vitta.vittaBackend.security.support.UserDetailsImpl;
 import com.vitta.vittaBackend.user.User;
@@ -39,6 +41,7 @@ public class AuthService {
     private final UserService userService;
     private final UserRepository userRepository;
     private final DoseRetentionService doseRetentionService;
+    private final ErrorLogService errorLogService;
 
     public AuthService(
             AuthenticationManager authenticationManager,
@@ -46,13 +49,15 @@ public class AuthService {
             RefreshTokenService refreshTokenService,
             UserService userService,
             UserRepository userRepository,
-            DoseRetentionService doseRetentionService) {
+            DoseRetentionService doseRetentionService,
+            ErrorLogService errorLogService) {
         this.authenticationManager = authenticationManager;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenService = refreshTokenService;
         this.userService = userService;
         this.userRepository = userRepository;
         this.doseRetentionService = doseRetentionService;
+        this.errorLogService = errorLogService;
     }
 
     public AuthDTOResponse login(LoginDTORequest request) {
@@ -97,6 +102,7 @@ public class AuthService {
             doseRetentionService.purgeExpired(user.getId());
         } catch (RuntimeException e) {
             log.warn("[RETENCAO] - Falha na limpeza dos dados antigos | userId={}", user.getId(), e);
+            errorLogService.record(ErrorSource.RETENTION, e);
         }
     }
 
