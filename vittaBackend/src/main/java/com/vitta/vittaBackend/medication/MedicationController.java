@@ -61,7 +61,7 @@ public class MedicationController {
     }
 
     @PostMapping
-    @Operation(summary = "Cadastrar medicamento", description = "Princípio ativo e laboratório são opcionais. O nome não pode repetir o de outro medicamento seu (sem diferenciar maiúsculas).")
+    @Operation(summary = "Cadastrar medicamento", description = "O princípio ativo é opcional. O nome não pode repetir o de outro medicamento seu (sem diferenciar maiúsculas).")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Medicamento cadastrado.",
                     headers = @Header(name = "Location", description = "/api/medications/{id}"),
@@ -78,7 +78,7 @@ public class MedicationController {
     }
 
     @PatchMapping("/{id}")
-    @Operation(summary = "Atualizar medicamento", description = "Campos não enviados ficam como estão. Princípio ativo e laboratório enviados em branco são apagados.")
+    @Operation(summary = "Atualizar medicamento", description = "Campos não enviados ficam como estão. Princípio ativo enviado em branco é apagado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Medicamento atualizado.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = MedicationDTOResponse.class))),

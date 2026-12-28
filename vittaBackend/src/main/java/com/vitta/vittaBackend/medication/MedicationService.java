@@ -67,7 +67,6 @@ public class MedicationService {
         Medication medication = new Medication();
         medication.setName(name);
         medication.setActiveIngredient(trimToNull(request.activeIngredient()));
-        medication.setManufacturer(trimToNull(request.manufacturer()));
         medication.setUnitOfMeasure(request.unitOfMeasure());
         medication.setUser(userRepository.getReferenceById(userId));
 
@@ -94,9 +93,6 @@ public class MedicationService {
         }
         if (request.activeIngredient() != null) {
             medication.setActiveIngredient(trimToNull(request.activeIngredient()));
-        }
-        if (request.manufacturer() != null) {
-            medication.setManufacturer(trimToNull(request.manufacturer()));
         }
         if (request.unitOfMeasure() != null) {
             medication.setUnitOfMeasure(request.unitOfMeasure());

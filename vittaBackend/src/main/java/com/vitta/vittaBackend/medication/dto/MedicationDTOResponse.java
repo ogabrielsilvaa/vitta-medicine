@@ -14,9 +14,6 @@ public record MedicationDTOResponse(
         @Schema(example = "Losartana potássica", nullable = true)
         String activeIngredient,
 
-        @Schema(example = "EMS", nullable = true)
-        String manufacturer,
-
         @Schema(example = "TABLETS")
         UnitOfMeasure unitOfMeasure,
 
@@ -31,7 +28,6 @@ public record MedicationDTOResponse(
                 medication.getId(),
                 medication.getName(),
                 medication.getActiveIngredient(),
-                medication.getManufacturer(),
                 medication.getUnitOfMeasure(),
                 photoUrl);
     }
