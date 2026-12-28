@@ -1,5 +1,7 @@
 package com.vitta.vittaBackend.exception;
 
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,11 +17,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -30,11 +38,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GlobalExceptionHandlerTest {
 
     private MockMvc mockMvc;
+    private ErrorLogService errorLogService;
 
     @BeforeEach
     void setUp() {
+        errorLogService = mock(ErrorLogService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new FakeController())
-                .setControllerAdvice(new GlobalExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler(errorLogService))
                 .build();
     }
 
@@ -110,6 +120,24 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("NullPointer"))));
         assertTrue(
                 output.getOut().contains("[ERRO] - Erro inesperado | method=GET path=/fake/unexpected"));
+        verify(errorLogService).record(eq(ErrorSource.REQUEST), any(NullPointerException.class));
+    }
+
+    @Test
+    void deveGravarNoLogDeErroO5xxTratadoPeloSpringMvc() throws Exception {
+        mockMvc.perform(get("/fake/timeout"))
+                .andExpect(status().isServiceUnavailable());
+        verify(errorLogService).record(eq(ErrorSource.REQUEST), any(AsyncRequestTimeoutException.class));
+    }
+
+    @Test
+    void naoDeveGravarNoLogDeErroOsErros4xx() throws Exception {
+        mockMvc.perform(get("/fake/not-found"));
+        mockMvc.perform(get("/fake/business"));
+        mockMvc.perform(get("/fake/bad-credentials"));
+        mockMvc.perform(post("/fake/validation").contentType(MediaType.APPLICATION_JSON).content("{\"nome\": \"\"}"));
+        mockMvc.perform(get("/fake/too-large"));
+        verifyNoInteractions(errorLogService);
     }
 
     record FakeRequest(@NotBlank(message = "O nome é obrigatório.") String nome) {
@@ -150,6 +178,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/fake/unsupported-file")
         void unsupportedFile() {
             throw new UnsupportedFileTypeException("Envie uma imagem JPG ou PNG.");
+        }
+
+        @GetMapping("/fake/timeout")
+        void timeout() {
+            throw new AsyncRequestTimeoutException();
         }
 
         @GetMapping("/fake/unexpected")

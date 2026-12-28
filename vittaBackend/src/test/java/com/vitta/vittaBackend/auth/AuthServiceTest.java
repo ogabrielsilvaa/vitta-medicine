@@ -4,6 +4,8 @@ import com.vitta.vittaBackend.auth.RefreshTokenService.Rotation;
 import com.vitta.vittaBackend.auth.dto.AuthDTOResponse;
 import com.vitta.vittaBackend.auth.dto.LoginDTORequest;
 import com.vitta.vittaBackend.dose.DoseRetentionService;
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import com.vitta.vittaBackend.exception.SessionExpiredException;
 import com.vitta.vittaBackend.security.JwtTokenService;
 import com.vitta.vittaBackend.security.support.UserDetailsImpl;
@@ -60,6 +62,9 @@ class AuthServiceTest {
     @Mock
     private DoseRetentionService doseRetentionService;
 
+    @Mock
+    private ErrorLogService errorLogService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -114,6 +119,7 @@ class AuthServiceTest {
         assertEquals("refresh-1", response.refreshToken());
         assertTrue(output.getOut().contains("WARN"));
         assertTrue(output.getOut().contains("[RETENCAO] - Falha na limpeza dos dados antigos | userId=1"));
+        verify(errorLogService).record(eq(ErrorSource.RETENTION), any(IllegalStateException.class));
     }
 
     @Test
@@ -183,6 +189,7 @@ class AuthServiceTest {
 
         assertEquals("access-2", response.accessToken());
         assertEquals("refresh-2", response.refreshToken());
+        verify(errorLogService).record(eq(ErrorSource.RETENTION), any(IllegalStateException.class));
     }
 
     @Test

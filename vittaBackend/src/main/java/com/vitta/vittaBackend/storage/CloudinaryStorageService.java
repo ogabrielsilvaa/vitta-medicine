@@ -2,6 +2,8 @@ package com.vitta.vittaBackend.storage;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Transformation;
+import com.vitta.vittaBackend.errorlog.ErrorLogService;
+import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.UnsupportedFileTypeException;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
@@ -34,10 +36,15 @@ public class CloudinaryStorageService implements StorageService {
 
     private final Cloudinary cloudinary;
     private final String rootFolder;
+    private final ErrorLogService errorLogService;
 
-    public CloudinaryStorageService(Cloudinary cloudinary, @Value("${storage.root-folder}") String rootFolder) {
+    public CloudinaryStorageService(
+            Cloudinary cloudinary,
+            @Value("${storage.root-folder}") String rootFolder,
+            ErrorLogService errorLogService) {
         this.cloudinary = cloudinary;
         this.rootFolder = rootFolder;
+        this.errorLogService = errorLogService;
     }
 
     @Override
@@ -103,6 +110,7 @@ public class CloudinaryStorageService implements StorageService {
             deleteImage(publicId);
         } catch (RuntimeException e) {
             log.warn("[FOTO] - Não foi possível excluir a imagem do Cloudinary | publicId={}", publicId, e);
+            errorLogService.record(ErrorSource.PHOTO_DELETE, e);
         }
     }
 
