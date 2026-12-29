@@ -125,6 +125,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void deveRetornar500EGravarNoLogDeErroParaArgumentoInvalidoInterno() throws Exception {
+        mockMvc.perform(get("/fake/illegal-argument"))
+                .andExpect(status().isInternalServerError());
+        verify(errorLogService).record(eq(ErrorSource.REQUEST), any(IllegalArgumentException.class));
+    }
+
+    @Test
     void deveRetornar500ParaViolacaoDoBancoNaoMapeada() throws Exception {
         mockMvc.perform(get("/fake/integrity"))
                 .andExpect(status().isInternalServerError());
@@ -196,6 +203,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/fake/integrity")
         void integrity() {
             throw new DataIntegrityViolationException("violação interna");
+        }
+
+        @GetMapping("/fake/illegal-argument")
+        void illegalArgument() {
+            throw new IllegalArgumentException("argumento interno");
         }
 
         @GetMapping("/fake/unexpected")

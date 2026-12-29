@@ -10,11 +10,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JwtTokenServiceTest {
@@ -34,7 +37,7 @@ class JwtTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Deve gerar token com o usuário e a sessão, e lê-los de volta")
+    @DisplayName("Deve gerar token com o usuário e a sessão, sem o e-mail, e lê-los de volta")
     void shouldGenerateAndVerifyToken() {
         String token = jwtTokenService.generateToken(user, SESSION_ID);
 
@@ -42,7 +45,8 @@ class JwtTokenServiceTest {
 
         assertEquals(1, claims.userId());
         assertEquals(SESSION_ID, claims.sessionId());
-        assertEquals("joao@email.com", JWT.decode(token).getSubject());
+        assertFalse(new String(Base64.getUrlDecoder().decode(JWT.decode(token).getPayload()), StandardCharsets.UTF_8)
+                .contains("joao@email.com"));
     }
 
     @Test

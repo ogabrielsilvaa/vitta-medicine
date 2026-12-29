@@ -18,8 +18,6 @@ public interface TreatmentRepository extends JpaRepository<Treatment, Integer> {
 
     Optional<Treatment> findByIdAndUserIdAndStatusIn(Integer id, Integer userId, Collection<TreatmentStatus> statuses);
 
-    boolean existsByIdAndUserId(Integer id, Integer userId);
-
     boolean existsByMedicationIdAndStatus(Integer medicationId, TreatmentStatus status);
 
     /** Em qualquer status. As doses deles precisam ter sido apagadas antes. */

@@ -2,7 +2,6 @@ package com.vitta.vittaBackend.exception;
 
 import com.vitta.vittaBackend.errorlog.ErrorLogService;
 import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
-import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -14,7 +13,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -43,27 +41,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetails.of(ex.getStatus(), ex.getMessage());
     }
 
-    @ExceptionHandler(EntityNotFoundException.class)
-    public ProblemDetail handleEntityNotFound(EntityNotFoundException ex) {
-        log.warn("[ERRO] - Entidade não encontrada | message={}", ex.getMessage());
-        return ProblemDetails.of(HttpStatus.NOT_FOUND);
-    }
-
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthentication(AuthenticationException ex) {
         return ProblemDetails.of(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.");
-    }
-
-    @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        log.warn("[SEGURANCA] - Acesso negado | method={} path={}", request.getMethod(), request.getRequestURI());
-        return ProblemDetails.of(HttpStatus.FORBIDDEN);
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        log.warn("[ERRO] - Argumento inválido | message={}", ex.getMessage());
-        return ProblemDetails.of(HttpStatus.BAD_REQUEST);
     }
 
     /**

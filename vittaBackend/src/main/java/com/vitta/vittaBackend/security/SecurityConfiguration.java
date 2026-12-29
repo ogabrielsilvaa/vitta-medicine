@@ -39,21 +39,16 @@ public class SecurityConfiguration {
     private static final String[] SWAGGER_ENDPOINTS = {
             "/swagger-ui/**",
             "/v3/api-docs/**",
-            "/swagger-resources/**",
     };
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/error",
             "/",
-            "/index.html",
-            "/install.html",
-            "/install",
             "/download/app",
             "/*.html",
             "/*.css",
             "/*.js",
             "/favicon.ico",
-            "/assets/**",
             "/images/**",
             "/videos/**"
     };

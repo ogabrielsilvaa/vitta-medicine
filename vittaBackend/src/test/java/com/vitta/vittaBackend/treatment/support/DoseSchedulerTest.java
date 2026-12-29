@@ -12,7 +12,6 @@ import java.time.LocalTime;
 import java.util.List;
 
 import static com.vitta.vittaBackend.shared.TestClock.CLOCK;
-import static com.vitta.vittaBackend.shared.TestClock.NOW;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DoseSchedulerTest {

@@ -299,7 +299,7 @@ class MedicationServiceTest {
     }
 
     @Test
-    @DisplayName("Resumo traz id, nome, unidade e URL da foto; sem medicamento, devolve null")
+    @DisplayName("Resumo traz id, nome, unidade e URL da foto")
     void shouldBuildSummary() {
         medication.setPhotoPublicId("vitta/dev/medications/abc");
         when(storageService.displayUrl("vitta/dev/medications/abc")).thenReturn("https://url/abc");
@@ -307,6 +307,5 @@ class MedicationServiceTest {
         MedicationSummaryDTOResponse summary = medicationService.toSummary(medication);
 
         assertEquals(new MedicationSummaryDTOResponse(MEDICATION_ID, "Losartana", medication.getUnitOfMeasure(), "https://url/abc"), summary);
-        assertNull(medicationService.toSummary(null));
     }
 }

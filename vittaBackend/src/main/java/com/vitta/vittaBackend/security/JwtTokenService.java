@@ -44,7 +44,6 @@ public class JwtTokenService {
                 .withIssuer(ISSUER)
                 .withIssuedAt(now)
                 .withExpiresAt(now.plus(accessTtl))
-                .withSubject(user.getEmail())
                 .withClaim(USER_ID_CLAIM, user.getId())
                 .withClaim(SESSION_ID_CLAIM, sessionId.toString())
                 .sign(algorithm);

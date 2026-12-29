@@ -158,11 +158,8 @@ public class MedicationService {
         log.debug("[MEDICAMENTO] - Foto removida | medicationId={}", medicationId);
     }
 
-    /** Resumo para as respostas de outras entidades; {@code null} se não houver medicamento. */
+    /** Resumo para as respostas de outras entidades. */
     public MedicationSummaryDTOResponse toSummary(Medication medication) {
-        if (medication == null) {
-            return null;
-        }
         return MedicationSummaryDTOResponse.of(medication, photoUrl(medication));
     }
 
