@@ -4,7 +4,7 @@ Aplicativo mobile para ajudar **pessoas idosas** a seguir seus tratamentos: o qu
 
 > [!IMPORTANT]
 > **Refatoração em andamento** na branch `refactor`.
-> - **Backend:** API já reescrita em inglês, com rotas REST e organizada por funcionalidade. Falta o schema definitivo com Flyway.
+> - **Backend:** API já reescrita em inglês, com rotas REST e organizada por funcionalidade. O banco é criado por migrations do Flyway.
 > - **App:** ainda usa as rotas antigas (`/api/medicamentoApi`, `/api/tratamentoApi`...) e por isso **não conversa com o backend atual** até ser adaptado, na próxima fase.
 
 ## 📌 Sobre o projeto
@@ -79,6 +79,7 @@ docker compose up -d postgres   # PostgreSQL local
 | :--- | :--- |
 | `SPRING_PROFILES_ACTIVE` | `dev` (padrão) ou `prod` |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexão com o banco. No dev, também criam o usuário do container |
+| `FLYWAY_URL` | Opcional: URL só para as migrations; sem ela, vale a `DB_URL` |
 | `JWT_SECRET` | Chave longa e aleatória para assinar os tokens |
 | `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` (Console do Cloudinary > Settings > API Keys) |
 
@@ -92,8 +93,11 @@ As sugestões de nomes vêm de `src/main/resources/catalog/medication-catalog.cs
 java scripts/GenerateMedicationCatalog.java
 ```
 
-> [!NOTE]
-> Os perfis de acesso (roles) ainda não são criados automaticamente num banco novo.
+#### Banco de dados
+
+As tabelas e os perfis de acesso (roles) são criados pelo Flyway quando a API sobe, a partir de `src/main/resources/db/migration`. Para mudar o banco, crie um novo arquivo (`V2__descricao.sql`, `V3__...`) e nunca edite um que já foi aplicado. O Hibernate só confere se as entidades batem com as tabelas.
+
+Para rodar também a API em container: `docker compose up -d --build`.
 
 ### App
 

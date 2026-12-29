@@ -1,8 +1,15 @@
 services:
   app:
-    build: .
+    build:
+      context: ..
     ports:
       - "8407:8407"
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/vittadb
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   postgres:
     image: postgres:17
