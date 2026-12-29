@@ -4,8 +4,10 @@ import com.vitta.vittaBackend.errorlog.ErrorLogService;
 import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -62,6 +64,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         log.warn("[ERRO] - Argumento inválido | message={}", ex.getMessage());
         return ProblemDetails.of(HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Unicidade recusada pelo banco quando duas requisições simultâneas passam pela checagem do service:
+     * mesma resposta que o service daria. Qualquer outra violação segue como 500.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
+        String constraint = ex.getCause() instanceof ConstraintViolationException cause ? cause.getConstraintName() : null;
+        ProblemDetail problem = switch (constraint) {
+            case "uk_users_email" ->
+                    ProblemDetails.of(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail.");
+            case "uk_medications_user_active_name" ->
+                    ProblemDetails.of(HttpStatus.CONFLICT, "Você já tem um medicamento com este nome.");
+            case "uk_dose_logs_dose" ->
+                    ProblemDetails.of(HttpStatus.UNPROCESSABLE_ENTITY, "Esta dose já foi marcada como tomada.");
+            case null, default -> null;
+        };
+        if (problem == null) {
+            return handleUnexpected(ex, request);
+        }
+        log.warn("[ERRO] - Registro repetido recusado pelo banco | constraint={}", constraint);
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)

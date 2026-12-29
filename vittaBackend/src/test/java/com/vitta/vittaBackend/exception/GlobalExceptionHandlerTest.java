@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -124,6 +125,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void deveRetornar500ParaViolacaoDoBancoNaoMapeada() throws Exception {
+        mockMvc.perform(get("/fake/integrity"))
+                .andExpect(status().isInternalServerError());
+        verify(errorLogService).record(eq(ErrorSource.REQUEST), any(DataIntegrityViolationException.class));
+    }
+
+    @Test
     void deveGravarNoLogDeErroO5xxTratadoPeloSpringMvc() throws Exception {
         mockMvc.perform(get("/fake/timeout"))
                 .andExpect(status().isServiceUnavailable());
@@ -183,6 +191,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/fake/timeout")
         void timeout() {
             throw new AsyncRequestTimeoutException();
+        }
+
+        @GetMapping("/fake/integrity")
+        void integrity() {
+            throw new DataIntegrityViolationException("violação interna");
         }
 
         @GetMapping("/fake/unexpected")

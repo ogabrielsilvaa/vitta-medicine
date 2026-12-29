@@ -2,20 +2,18 @@ package com.vitta.vittaBackend.security;
 
 import com.vitta.vittaBackend.security.enums.RoleName;
 
-import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name="role")
+@Table(name = "roles")
 public class Role {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "role_id")
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role_name")
+    @Column(nullable = false, unique = true, length = 50)
     private RoleName name;
 
     /**
