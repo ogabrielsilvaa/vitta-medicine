@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Cadastro. Princípio ativo e laboratório são opcionais; em branco são gravados como vazios ({@code null}). */
+/** Cadastro. O princípio ativo é opcional; em branco é gravado como vazio ({@code null}). */
 public record MedicationDTORequest(
         @Schema(example = "Losartana")
         @NotBlank(message = MedicationValidation.NAME_REQUIRED)
@@ -16,10 +16,6 @@ public record MedicationDTORequest(
         @Schema(example = "Losartana potássica")
         @Size(max = MedicationValidation.TEXT_MAX, message = MedicationValidation.ACTIVE_INGREDIENT_SIZE)
         String activeIngredient,
-
-        @Schema(example = "EMS")
-        @Size(max = MedicationValidation.TEXT_MAX, message = MedicationValidation.MANUFACTURER_SIZE)
-        String manufacturer,
 
         @Schema(example = "TABLETS")
         @NotNull(message = MedicationValidation.UNIT_REQUIRED)

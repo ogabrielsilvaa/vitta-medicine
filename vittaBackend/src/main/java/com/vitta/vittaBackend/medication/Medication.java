@@ -23,9 +23,6 @@ public class Medication {
     @Column(name = "active_ingredient", length = 100)
     private String activeIngredient;
 
-    @Column(length = 100)
-    private String manufacturer;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "unit_of_measure", nullable = false, length = 20)
     private UnitOfMeasure unitOfMeasure;
@@ -64,14 +61,6 @@ public class Medication {
 
     public void setActiveIngredient(String activeIngredient) {
         this.activeIngredient = activeIngredient;
-    }
-
-    public String getManufacturer() {
-        return manufacturer;
-    }
-
-    public void setManufacturer(String manufacturer) {
-        this.manufacturer = manufacturer;
     }
 
     public UnitOfMeasure getUnitOfMeasure() {

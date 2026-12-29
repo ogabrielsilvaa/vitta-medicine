@@ -64,7 +64,6 @@ class MedicationServiceTest {
         medication.setId(MEDICATION_ID);
         medication.setName("Losartana");
         medication.setActiveIngredient("Losartana potássica");
-        medication.setManufacturer("EMS");
         medication.setUnitOfMeasure(UnitOfMeasure.TABLETS);
         medication.setStatus(MedicationStatus.ACTIVE);
         medication.setUser(user);
@@ -82,7 +81,7 @@ class MedicationServiceTest {
     @Test
     @DisplayName("Deve cadastrar medicamento com textos sem espaços nas pontas e opcionais em branco como vazios")
     void shouldCreateMedication() {
-        MedicationDTORequest request = new MedicationDTORequest("  Dipirona ", "   ", null, UnitOfMeasure.DROPS);
+        MedicationDTORequest request = new MedicationDTORequest("  Dipirona ", "   ", UnitOfMeasure.DROPS);
         when(medicationRepository.existsByUserIdAndStatusAndNameIgnoreCase(USER_ID, MedicationStatus.ACTIVE, "Dipirona"))
                 .thenReturn(false);
         when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
@@ -94,7 +93,6 @@ class MedicationServiceTest {
         verify(medicationRepository).save(saved.capture());
         assertEquals("Dipirona", saved.getValue().getName());
         assertNull(saved.getValue().getActiveIngredient());
-        assertNull(saved.getValue().getManufacturer());
         assertEquals(UnitOfMeasure.DROPS, saved.getValue().getUnitOfMeasure());
         assertEquals(MedicationStatus.ACTIVE, saved.getValue().getStatus());
         assertSame(user, saved.getValue().getUser());
@@ -105,7 +103,7 @@ class MedicationServiceTest {
     @Test
     @DisplayName("Não deve cadastrar medicamento com nome igual ao de outro ativo do usuário")
     void shouldRejectDuplicateNameOnCreate() {
-        MedicationDTORequest request = new MedicationDTORequest("losartana", null, null, UnitOfMeasure.TABLETS);
+        MedicationDTORequest request = new MedicationDTORequest("losartana", null, UnitOfMeasure.TABLETS);
         when(medicationRepository.existsByUserIdAndStatusAndNameIgnoreCase(USER_ID, MedicationStatus.ACTIVE, "losartana"))
                 .thenReturn(true);
 
@@ -156,28 +154,26 @@ class MedicationServiceTest {
     void shouldUpdateOnlySentFields() {
         givenActiveMedication();
         givenSaveReturnsArgument();
-        MedicationUpdateDTORequest request = new MedicationUpdateDTORequest(null, null, " Medley ", UnitOfMeasure.MG);
+        MedicationUpdateDTORequest request = new MedicationUpdateDTORequest(null, null, UnitOfMeasure.MG);
 
         MedicationDTOResponse response = medicationService.update(MEDICATION_ID, USER_ID, request);
 
         assertEquals("Losartana", response.name());
         assertEquals("Losartana potássica", response.activeIngredient());
-        assertEquals("Medley", response.manufacturer());
         assertEquals(UnitOfMeasure.MG, response.unitOfMeasure());
         verify(medicationRepository, never()).existsByUserIdAndStatusAndNameIgnoreCaseAndIdNot(any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("Deve apagar princípio ativo e laboratório enviados em branco na atualização")
-    void shouldClearOptionalFieldsSentBlank() {
+    @DisplayName("Deve apagar princípio ativo enviado em branco na atualização")
+    void shouldClearActiveIngredientSentBlank() {
         givenActiveMedication();
         givenSaveReturnsArgument();
-        MedicationUpdateDTORequest request = new MedicationUpdateDTORequest(null, "", "  ", null);
+        MedicationUpdateDTORequest request = new MedicationUpdateDTORequest(null, "  ", null);
 
         MedicationDTOResponse response = medicationService.update(MEDICATION_ID, USER_ID, request);
 
         assertNull(response.activeIngredient());
-        assertNull(response.manufacturer());
     }
 
     @Test
@@ -189,7 +185,7 @@ class MedicationServiceTest {
                 USER_ID, MedicationStatus.ACTIVE, "Losartana 50mg", MEDICATION_ID)).thenReturn(false);
 
         MedicationDTOResponse response = medicationService.update(MEDICATION_ID, USER_ID,
-                new MedicationUpdateDTORequest(" Losartana 50mg ", null, null, null));
+                new MedicationUpdateDTORequest(" Losartana 50mg ", null, null));
 
         assertEquals("Losartana 50mg", response.name());
     }
@@ -202,7 +198,7 @@ class MedicationServiceTest {
                 USER_ID, MedicationStatus.ACTIVE, "Dipirona", MEDICATION_ID)).thenReturn(true);
 
         assertThrows(ConflictException.class, () -> medicationService.update(MEDICATION_ID, USER_ID,
-                new MedicationUpdateDTORequest("Dipirona", null, null, null)));
+                new MedicationUpdateDTORequest("Dipirona", null, null)));
         verify(medicationRepository, never()).save(any());
     }
 

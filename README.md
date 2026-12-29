@@ -4,7 +4,7 @@ Aplicativo mobile para ajudar **pessoas idosas** a seguir seus tratamentos: o qu
 
 > [!IMPORTANT]
 > **Refatoração em andamento** na branch `refactor`.
-> - **Backend:** API já reescrita em inglês, com rotas REST e organizada por funcionalidade. Faltam logs, a tabela de erros e o schema definitivo com Flyway.
+> - **Backend:** API já reescrita em inglês, com rotas REST e organizada por funcionalidade. Falta o schema definitivo com Flyway.
 > - **App:** ainda usa as rotas antigas (`/api/medicamentoApi`, `/api/tratamentoApi`...) e por isso **não conversa com o backend atual** até ser adaptado, na próxima fase.
 
 ## 📌 Sobre o projeto
@@ -31,7 +31,7 @@ O público-alvo guia as decisões de produto:
 | :--- | :--- |
 | 👤 **Conta** | Cadastro, login e perfil |
 | 🏠 **Início** | Doses do dia e calendário que destaca os dias com doses |
-| 💊 **Medicamentos** | Biblioteca pessoal de medicamentos, com foto |
+| 💊 **Medicamentos** | Biblioteca pessoal de medicamentos, com foto e sugestão de nomes a partir da lista da ANVISA |
 | 🩺 **Tratamentos** | Liga um medicamento a um cronograma e gera as doses |
 | ⏰ **Lembretes** | Notificações no horário de cada dose |
 | 📜 **Histórico** | Registro das doses tomadas e relatório em PDF |
@@ -50,10 +50,10 @@ Fluxo central: `Medicamento → Tratamento → (gera) Doses → (tomar) Históri
 
 ```
 vittaBackend/src/main/java/com/vitta/vittaBackend/
-├── auth/ user/ medication/ treatment/ dose/ doselog/ report/   # uma pasta por funcionalidade:
+├── auth/ user/ medication/ medicationcatalog/ treatment/ dose/ doselog/ report/   # uma pasta por funcionalidade:
 │                                                               # entidade, repository, service e controller,
 │                                                               # com enums/, support/ e dto/
-├── security/ storage/ exception/ config/ web/                  # transversais
+├── security/ storage/ exception/ errorlog/ config/ web/        # transversais
 └── shared/                                                     # utilitários usados por mais de um módulo
 
 vittaFrontend/src/
@@ -84,6 +84,14 @@ docker compose up -d postgres   # PostgreSQL local
 
 Testes: `./mvnw test`. Com `CLOUDINARY_URL` definida, também roda um teste de integração que envia e apaga uma imagem na pasta `vitta/test`.
 
+#### Catálogo de medicamentos
+
+As sugestões de nomes vêm de `src/main/resources/catalog/medication-catalog.csv`, gerado a partir dos [dados abertos da ANVISA](https://dados.anvisa.gov.br/dados/). Para atualizar a lista, rode na pasta `vittaBackend`, execute os testes e faça o commit do arquivo:
+
+```sh
+java scripts/GenerateMedicationCatalog.java
+```
+
 > [!NOTE]
 > Os perfis de acesso (roles) ainda não são criados automaticamente num banco novo.
 
@@ -107,6 +115,7 @@ Com o backend rodando no profile `dev`, a documentação interativa fica em **ht
 | **Sessão** | `POST /api/auth/login`, `/refresh`, `/logout` |
 | **Usuário** | `POST /api/users`; `GET`, `PATCH`, `DELETE /api/users/me`; `PATCH /me/password`; `PUT`, `DELETE /me/photo` |
 | **Medicamentos** | `GET`, `POST /api/medications`; `GET`, `PATCH`, `DELETE /{id}`; `PUT`, `DELETE /{id}/photo` |
+| **Catálogo de medicamentos** | `GET /api/medication-catalog?q=` (até 10 sugestões de nomes) |
 | **Tratamentos** | `GET`, `POST /api/treatments`; `GET`, `PATCH`, `DELETE /{id}`; `PATCH /{id}/complete` |
 | **Doses** | `GET /api/doses` (por período), `GET /api/doses/{id}`, `GET /api/treatments/{id}/doses`, `PATCH /api/doses/{id}/take`, `GET /api/doses/report` (PDF) |
 | **Histórico** | `GET /api/dose-logs` (por período), `GET /api/dose-logs/{id}` |
