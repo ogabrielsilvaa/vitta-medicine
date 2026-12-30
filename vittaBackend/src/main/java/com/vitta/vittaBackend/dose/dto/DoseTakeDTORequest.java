@@ -1,5 +1,6 @@
 package com.vitta.vittaBackend.dose.dto;
 
+import com.vitta.vittaBackend.treatment.dto.TreatmentValidation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Positive;
@@ -11,8 +12,9 @@ import java.math.BigDecimal;
 public record DoseTakeDTORequest(
         @Schema(example = "1", description = "Quantidade tomada, na unidade do medicamento. Se não vier, vale a dose do tratamento.",
                 nullable = true)
-        @Positive(message = "A dose deve ser maior que zero.")
-        @Digits(integer = 5, fraction = 2, message = "Informe a dose com no máximo 2 casas depois da vírgula.")
+        @Positive(message = TreatmentValidation.DOSAGE_POSITIVE)
+        @Digits(integer = TreatmentValidation.DOSAGE_INTEGER_DIGITS, fraction = TreatmentValidation.DOSAGE_FRACTION_DIGITS,
+                message = TreatmentValidation.DOSAGE_DIGITS)
         BigDecimal takenDose,
 
         @Schema(example = "Tomei depois do almoço.", nullable = true)

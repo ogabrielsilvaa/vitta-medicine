@@ -3,7 +3,6 @@ package com.vitta.vittaBackend.report;
 import com.vitta.vittaBackend.dose.Dose;
 import com.vitta.vittaBackend.dose.DoseRepository;
 import com.vitta.vittaBackend.dose.enums.DoseStatus;
-import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.report.support.DoseReport;
 import com.vitta.vittaBackend.report.support.DoseReportPdfRenderer;
 import com.vitta.vittaBackend.shared.PeriodValidation;
@@ -12,8 +11,7 @@ import com.vitta.vittaBackend.treatment.TreatmentRepository;
 import com.vitta.vittaBackend.treatment.enums.FrequencyType;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.User;
-import com.vitta.vittaBackend.user.UserRepository;
-import com.vitta.vittaBackend.user.enums.UserStatus;
+import com.vitta.vittaBackend.user.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -21,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -43,19 +40,19 @@ public class DoseReportService {
 
     private final DoseRepository doseRepository;
     private final TreatmentRepository treatmentRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final DoseReportPdfRenderer renderer;
     private final Clock clock;
 
     public DoseReportService(
             DoseRepository doseRepository,
             TreatmentRepository treatmentRepository,
-            UserRepository userRepository,
+            UserService userService,
             DoseReportPdfRenderer renderer,
             Clock clock) {
         this.doseRepository = doseRepository;
         this.treatmentRepository = treatmentRepository;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.renderer = renderer;
         this.clock = clock;
     }
@@ -72,8 +69,7 @@ public class DoseReportService {
 
     DoseReport build(Integer userId, LocalDate from, LocalDate to) {
         PeriodValidation.check(from, to);
-        User user = userRepository.findByIdAndStatus(userId, UserStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        User user = userService.findActive(userId);
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
 
         List<Dose> doses = doseRepository.findAllOfUserBetween(

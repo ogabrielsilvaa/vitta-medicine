@@ -2,10 +2,8 @@ package com.vitta.vittaBackend.doselog;
 
 import com.vitta.vittaBackend.doselog.dto.DoseLogDTOResponse;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
-import com.vitta.vittaBackend.medication.MedicationService;
 import com.vitta.vittaBackend.shared.PeriodValidation;
-import com.vitta.vittaBackend.treatment.Treatment;
-import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
+import com.vitta.vittaBackend.treatment.TreatmentService;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import org.springframework.stereotype.Service;
 
@@ -21,11 +19,11 @@ public class DoseLogService {
     static final String NOT_FOUND = "Registro de dose tomada não encontrado.";
 
     private final DoseLogRepository doseLogRepository;
-    private final MedicationService medicationService;
+    private final TreatmentService treatmentService;
 
-    public DoseLogService(DoseLogRepository doseLogRepository, MedicationService medicationService) {
+    public DoseLogService(DoseLogRepository doseLogRepository, TreatmentService treatmentService) {
         this.doseLogRepository = doseLogRepository;
-        this.medicationService = medicationService;
+        this.treatmentService = treatmentService;
     }
 
     /**
@@ -49,8 +47,6 @@ public class DoseLogService {
     }
 
     private DoseLogDTOResponse toResponse(DoseLog log) {
-        Treatment treatment = log.getDose().getTreatment();
-        return DoseLogDTOResponse.of(log,
-                TreatmentSummaryDTOResponse.of(treatment, medicationService.toSummary(treatment.getMedication())));
+        return DoseLogDTOResponse.of(log, treatmentService.toSummary(log.getDose().getTreatment()));
     }
 }

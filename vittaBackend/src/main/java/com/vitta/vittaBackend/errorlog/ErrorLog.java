@@ -11,10 +11,7 @@ import java.time.Instant;
  * corpo da requisição ou dado pessoal; erros repetidos viram uma linha só ({@code occurrences}).
  */
 @Entity
-@Table(name = "error_logs", indexes = {
-        @Index(name = "idx_error_logs_last_occurred_at", columnList = "last_occurred_at"),
-        @Index(name = "idx_error_logs_fingerprint", columnList = "fingerprint, last_occurred_at")
-})
+@Table(name = "error_logs")
 public class ErrorLog {
 
     @Id
@@ -71,10 +68,6 @@ public class ErrorLog {
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public Instant getOccurredAt() {

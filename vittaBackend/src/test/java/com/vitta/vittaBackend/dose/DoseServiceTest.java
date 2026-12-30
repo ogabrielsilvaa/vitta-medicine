@@ -8,10 +8,10 @@ import com.vitta.vittaBackend.doselog.DoseLog;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.medication.Medication;
-import com.vitta.vittaBackend.medication.MedicationService;
 import com.vitta.vittaBackend.shared.PeriodValidation;
 import com.vitta.vittaBackend.treatment.Treatment;
 import com.vitta.vittaBackend.treatment.TreatmentService;
+import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.enums.AlertType;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.User;
@@ -49,16 +49,13 @@ class DoseServiceTest {
     @Mock
     private TreatmentService treatmentService;
 
-    @Mock
-    private MedicationService medicationService;
-
     private DoseService doseService;
     private User user;
     private Treatment treatment;
 
     @BeforeEach
     void setUp() {
-        doseService = new DoseService(doseRepository, treatmentService, medicationService, CLOCK);
+        doseService = new DoseService(doseRepository, treatmentService, CLOCK);
 
         user = new User();
         user.setId(USER_ID);
@@ -104,6 +101,7 @@ class DoseServiceTest {
         LocalDate to = LocalDate.of(2027, 1, 31);
         when(doseRepository.findAllOfUserBetween(USER_ID, TreatmentStatus.VISIBLE, from.atStartOfDay(), LocalDate.of(2027, 2, 1).atStartOfDay()))
                 .thenReturn(List.of(dose(1, NOW.plusHours(1), DoseStatus.PENDING)));
+        when(treatmentService.toSummary(treatment)).thenReturn(TreatmentSummaryDTOResponse.of(treatment, null));
 
         List<DoseDTOResponse> doses = doseService.list(USER_ID, from, to);
 
@@ -200,7 +198,7 @@ class DoseServiceTest {
     @DisplayName("A hora da tomada é gravada sem frações de segundo")
     void shouldTruncateTakenAtToSeconds() {
         Clock clockWithNanos = Clock.fixed(NOW.plusNanos(520_408_600).atZone(ClockConfig.ZONE).toInstant(), ClockConfig.ZONE);
-        doseService = new DoseService(doseRepository, treatmentService, medicationService, clockWithNanos);
+        doseService = new DoseService(doseRepository, treatmentService, clockWithNanos);
         Dose dose = givenDoseFound(NOW, DoseStatus.PENDING);
         givenSaveReturnsArgument();
 

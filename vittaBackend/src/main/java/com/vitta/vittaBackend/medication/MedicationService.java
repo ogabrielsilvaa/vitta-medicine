@@ -7,7 +7,7 @@ import com.vitta.vittaBackend.medication.dto.MedicationDTOResponse;
 import com.vitta.vittaBackend.medication.dto.MedicationSummaryDTOResponse;
 import com.vitta.vittaBackend.medication.dto.MedicationUpdateDTORequest;
 import com.vitta.vittaBackend.medication.enums.MedicationStatus;
-import com.vitta.vittaBackend.storage.StorageService;
+import com.vitta.vittaBackend.storage.PhotoService;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
 import com.vitta.vittaBackend.treatment.TreatmentRepository;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
@@ -30,20 +30,22 @@ public class MedicationService {
 
     private static final Logger log = LoggerFactory.getLogger(MedicationService.class);
 
+    public static final String NAME_IN_USE = "Você já tem um medicamento com este nome.";
+
     private final MedicationRepository medicationRepository;
     private final TreatmentRepository treatmentRepository;
     private final UserRepository userRepository;
-    private final StorageService storageService;
+    private final PhotoService photoService;
 
     public MedicationService(
             MedicationRepository medicationRepository,
             TreatmentRepository treatmentRepository,
             UserRepository userRepository,
-            StorageService storageService) {
+            PhotoService photoService) {
         this.medicationRepository = medicationRepository;
         this.treatmentRepository = treatmentRepository;
         this.userRepository = userRepository;
-        this.storageService = storageService;
+        this.photoService = photoService;
     }
 
     public List<MedicationDTOResponse> list(Integer userId) {
@@ -120,69 +122,42 @@ public class MedicationService {
         log.info("[MEDICAMENTO] - Medicamento excluído | medicationId={}", medicationId);
     }
 
-    /**
-     * Envia a nova foto, salva o novo {@code public_id} e só então apaga a antiga do Cloudinary.
-     * Se salvar falhar, a foto recém-enviada é apagada; falha ao apagar a antiga só gera log.
-     */
     public MedicationDTOResponse updatePhoto(Integer medicationId, Integer userId, MultipartFile photo) {
         Medication medication = findActive(medicationId, userId);
-        String oldPublicId = medication.getPhotoPublicId();
-
-        String newPublicId = storageService.uploadImage(photo, ImageFolder.MEDICATIONS);
-        medication.setPhotoPublicId(newPublicId);
-        try {
-            medicationRepository.save(medication);
-        } catch (RuntimeException e) {
-            storageService.deleteImageQuietly(newPublicId);
-            throw e;
-        }
-
-        if (oldPublicId != null) {
-            storageService.deleteImageQuietly(oldPublicId);
-        }
+        photoService.replace(photo, ImageFolder.MEDICATIONS, medication.getPhotoPublicId(),
+                publicId -> savePhoto(medication, publicId));
         log.debug("[MEDICAMENTO] - Foto atualizada | medicationId={}", medicationId);
         return toResponse(medication);
     }
 
-    /** Remove a foto e a apaga do Cloudinary. Sem foto, não faz nada. */
     public void removePhoto(Integer medicationId, Integer userId) {
         Medication medication = findActive(medicationId, userId);
-        String publicId = medication.getPhotoPublicId();
-        if (publicId == null) {
-            return;
+        if (photoService.remove(medication.getPhotoPublicId(), publicId -> savePhoto(medication, publicId))) {
+            log.debug("[MEDICAMENTO] - Foto removida | medicationId={}", medicationId);
         }
-
-        medication.setPhotoPublicId(null);
-        medicationRepository.save(medication);
-        storageService.deleteImageQuietly(publicId);
-        log.debug("[MEDICAMENTO] - Foto removida | medicationId={}", medicationId);
     }
 
-    /** Resumo para as respostas de outras entidades; {@code null} se não houver medicamento. */
+    private void savePhoto(Medication medication, String publicId) {
+        medication.setPhotoPublicId(publicId);
+        medicationRepository.save(medication);
+    }
+
+    /** Resumo para as respostas de outras entidades. */
     public MedicationSummaryDTOResponse toSummary(Medication medication) {
-        if (medication == null) {
-            return null;
-        }
-        return MedicationSummaryDTOResponse.of(medication, photoUrl(medication));
+        return MedicationSummaryDTOResponse.of(medication, photoService.url(medication.getPhotoPublicId()));
     }
 
     private MedicationDTOResponse toResponse(Medication medication) {
-        return MedicationDTOResponse.of(medication, photoUrl(medication));
+        return MedicationDTOResponse.of(medication, photoService.url(medication.getPhotoPublicId()));
     }
 
-    /** URL assinada gerada a cada resposta (nunca guardada). */
-    private String photoUrl(Medication medication) {
-        return medication.getPhotoPublicId() != null
-                ? storageService.displayUrl(medication.getPhotoPublicId())
-                : null;
-    }
-
-    private Medication findActive(Integer medicationId, Integer userId) {
+    /** @throws ResourceNotFoundException se o medicamento não existir, estiver excluído ou for de outro usuário */
+    public Medication findActive(Integer medicationId, Integer userId) {
         return medicationRepository.findByIdAndUserIdAndStatus(medicationId, userId, MedicationStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Medicamento não encontrado."));
     }
 
     private static ConflictException nameInUse() {
-        return new ConflictException("Você já tem um medicamento com este nome.");
+        return new ConflictException(NAME_IN_USE);
     }
 }

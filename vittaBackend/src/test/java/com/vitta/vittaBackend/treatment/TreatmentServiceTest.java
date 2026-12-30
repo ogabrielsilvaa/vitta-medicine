@@ -6,12 +6,12 @@ import com.vitta.vittaBackend.dose.enums.DoseStatus;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.medication.Medication;
-import com.vitta.vittaBackend.medication.MedicationRepository;
 import com.vitta.vittaBackend.medication.MedicationService;
-import com.vitta.vittaBackend.medication.enums.MedicationStatus;
+import com.vitta.vittaBackend.medication.dto.MedicationSummaryDTOResponse;
 import com.vitta.vittaBackend.medication.enums.UnitOfMeasure;
 import com.vitta.vittaBackend.treatment.dto.TreatmentDTORequest;
 import com.vitta.vittaBackend.treatment.dto.TreatmentDTOResponse;
+import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.dto.TreatmentUpdateDTORequest;
 import com.vitta.vittaBackend.treatment.enums.AlertType;
 import com.vitta.vittaBackend.treatment.enums.FrequencyType;
@@ -58,9 +58,6 @@ class TreatmentServiceTest {
     private DoseRepository doseRepository;
 
     @Mock
-    private MedicationRepository medicationRepository;
-
-    @Mock
     private MedicationService medicationService;
 
     @Mock
@@ -76,7 +73,7 @@ class TreatmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        treatmentService = new TreatmentService(treatmentRepository, doseRepository, medicationRepository,
+        treatmentService = new TreatmentService(treatmentRepository, doseRepository,
                 medicationService, userRepository, new DoseScheduler(CLOCK), CLOCK);
 
         user = new User();
@@ -113,7 +110,7 @@ class TreatmentServiceTest {
     }
 
     private void givenActiveMedication() {
-        when(medicationRepository.findByIdAndUserIdAndStatus(MEDICATION_ID, USER_ID, MedicationStatus.ACTIVE)).thenReturn(Optional.of(medication));
+        when(medicationService.findActive(MEDICATION_ID, USER_ID)).thenReturn(medication);
     }
 
     private void givenTreatmentFound() {
@@ -138,6 +135,19 @@ class TreatmentServiceTest {
 
         assertEquals(1, list.size());
         assertEquals("Pressão", list.get(0).name());
+    }
+
+    @Test
+    @DisplayName("Resumo traz os dados do tratamento e o resumo do medicamento")
+    void shouldSummarizeTreatmentWithMedication() {
+        MedicationSummaryDTOResponse medicationSummary = MedicationSummaryDTOResponse.of(medication, "https://url/abc");
+        when(medicationService.toSummary(medication)).thenReturn(medicationSummary);
+
+        TreatmentSummaryDTOResponse summary = treatmentService.toSummary(treatment);
+
+        assertEquals(TREATMENT_ID, summary.id());
+        assertEquals("Pressão", summary.name());
+        assertSame(medicationSummary, summary.medication());
     }
 
     @Test
@@ -191,7 +201,7 @@ class TreatmentServiceTest {
     @Test
     @DisplayName("Não deve cadastrar com medicamento excluído ou de outro usuário")
     void shouldRejectCreateWithUnknownMedication() {
-        when(medicationRepository.findByIdAndUserIdAndStatus(MEDICATION_ID, USER_ID, MedicationStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(medicationService.findActive(MEDICATION_ID, USER_ID)).thenThrow(new ResourceNotFoundException("Medicamento não encontrado."));
 
         assertThrows(ResourceNotFoundException.class, () -> treatmentService.create(USER_ID,
                 createRequest(null, TODAY, TODAY, FrequencyType.INTERVAL, 8, null, null, null)));

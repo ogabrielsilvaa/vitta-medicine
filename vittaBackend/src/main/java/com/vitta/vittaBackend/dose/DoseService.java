@@ -6,10 +6,8 @@ import com.vitta.vittaBackend.dose.enums.DoseStatus;
 import com.vitta.vittaBackend.doselog.DoseLog;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
-import com.vitta.vittaBackend.medication.MedicationService;
 import com.vitta.vittaBackend.shared.PeriodValidation;
 import com.vitta.vittaBackend.treatment.TreatmentService;
-import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
@@ -37,22 +35,19 @@ public class DoseService {
 
     static final Duration EARLIEST_TAKE = Duration.ofHours(2);
     static final String NOT_FOUND = "Dose não encontrada.";
-    static final String ALREADY_TAKEN = "Esta dose já foi marcada como tomada.";
+    public static final String ALREADY_TAKEN = "Esta dose já foi marcada como tomada.";
     static final String TOO_EARLY = "Ainda é cedo para esta dose. Ela pode ser marcada como tomada a partir de 2 horas antes do horário.";
 
     private final DoseRepository doseRepository;
     private final TreatmentService treatmentService;
-    private final MedicationService medicationService;
     private final Clock clock;
 
     public DoseService(
             DoseRepository doseRepository,
             TreatmentService treatmentService,
-            MedicationService medicationService,
             Clock clock) {
         this.doseRepository = doseRepository;
         this.treatmentService = treatmentService;
-        this.medicationService = medicationService;
         this.clock = clock;
     }
 
@@ -122,9 +117,7 @@ public class DoseService {
     }
 
     private DoseDTOResponse toResponse(Dose dose, LocalDateTime now) {
-        TreatmentSummaryDTOResponse treatment = TreatmentSummaryDTOResponse.of(
-                dose.getTreatment(), medicationService.toSummary(dose.getTreatment().getMedication()));
-        return DoseDTOResponse.of(dose, dose.displayStatus(now), treatment);
+        return DoseDTOResponse.of(dose, dose.displayStatus(now), treatmentService.toSummary(dose.getTreatment()));
     }
 
     private Dose findVisible(Integer doseId, Integer userId) {

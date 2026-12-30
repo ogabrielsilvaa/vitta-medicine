@@ -1,12 +1,9 @@
 package com.vitta.vittaBackend.errorlog.support;
 
 import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
+import com.vitta.vittaBackend.shared.Sha256;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
@@ -51,12 +48,7 @@ public final class StackTraceSanitizer {
     /** Identifica falhas iguais: origem, tipos e primeiro método do Vitta envolvido (sem a linha, que muda a cada versão). */
     public static String fingerprint(ErrorSource source, Throwable error) {
         String key = source + "|" + error.getClass().getName() + "|" + rootCauseType(error) + "|" + firstAppMethod(error);
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 indisponível", e);
-        }
+        return Sha256.hex(key);
     }
 
     private static void appendFrames(StringBuilder text, StackTraceElement[] frames) {

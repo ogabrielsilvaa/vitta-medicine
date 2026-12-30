@@ -13,10 +13,7 @@ import java.util.UUID;
  * a sessão está ativa enquanto tiver um token não usado, não revogado e dentro do prazo.
  */
 @Entity
-@Table(name = "refresh_tokens", indexes = {
-        @Index(name = "idx_refresh_tokens_session_id", columnList = "session_id"),
-        @Index(name = "idx_refresh_tokens_user_id", columnList = "user_id")
-})
+@Table(name = "refresh_tokens")
 public class RefreshToken {
 
     @Id

@@ -3,6 +3,7 @@ package com.vitta.vittaBackend.auth;
 import com.vitta.vittaBackend.auth.RefreshTokenService.Rotation;
 import com.vitta.vittaBackend.exception.SessionExpiredException;
 import com.vitta.vittaBackend.security.support.TokenProperties;
+import com.vitta.vittaBackend.shared.Sha256;
 import com.vitta.vittaBackend.user.User;
 import com.vitta.vittaBackend.user.enums.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +53,7 @@ class RefreshTokenServiceTest {
         token.setId(10L);
         token.setUser(user);
         token.setSessionId(SESSION_ID);
-        token.setTokenHash(RefreshTokenService.hash(rawToken));
+        token.setTokenHash(Sha256.hex(rawToken));
         token.setCreatedAt(Instant.now().minus(Duration.ofDays(1)));
         token.setExpiresAt(Instant.now().plus(Duration.ofDays(59)));
         when(refreshTokenRepository.findByTokenHashWithUser(token.getTokenHash())).thenReturn(Optional.of(token));
@@ -68,7 +69,7 @@ class RefreshTokenServiceTest {
         verify(refreshTokenRepository).save(saved.capture());
         RefreshToken token = saved.getValue();
         assertNotEquals(rawToken, token.getTokenHash());
-        assertEquals(RefreshTokenService.hash(rawToken), token.getTokenHash());
+        assertEquals(Sha256.hex(rawToken), token.getTokenHash());
         assertEquals(64, token.getTokenHash().length());
         assertEquals(SESSION_ID, token.getSessionId());
         assertEquals(user, token.getUser());
@@ -97,7 +98,7 @@ class RefreshTokenServiceTest {
         ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(saved.capture());
         assertEquals(SESSION_ID, saved.getValue().getSessionId());
-        assertEquals(RefreshTokenService.hash(rotation.refreshToken()), saved.getValue().getTokenHash());
+        assertEquals(Sha256.hex(rotation.refreshToken()), saved.getValue().getTokenHash());
         verify(refreshTokenRepository, never()).revokeAllByUser(any(), any());
     }
 

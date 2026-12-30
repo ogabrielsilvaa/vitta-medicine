@@ -7,6 +7,7 @@ import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.security.Role;
 import com.vitta.vittaBackend.security.RoleRepository;
 import com.vitta.vittaBackend.security.enums.RoleName;
+import com.vitta.vittaBackend.storage.PhotoService;
 import com.vitta.vittaBackend.storage.StorageService;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
 import com.vitta.vittaBackend.user.dto.UserDTORequest;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
@@ -54,7 +54,6 @@ class UserServiceTest {
 
     private static final UUID SESSION_ID = UUID.fromString("7f8e9d0c-1b2a-4c3d-9e8f-0a1b2c3d4e5f");
 
-    @InjectMocks
     private UserService userService;
 
     private User user;
@@ -62,6 +61,8 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
+        userService = new UserService(userRepository, roleRepository, passwordEncoder, new PhotoService(storageService), refreshTokenService);
+
         customerRole = new Role(RoleName.ROLE_CUSTOMER);
         customerRole.setId(1L);
 
