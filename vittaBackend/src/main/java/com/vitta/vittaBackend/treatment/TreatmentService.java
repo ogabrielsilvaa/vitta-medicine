@@ -6,12 +6,12 @@ import com.vitta.vittaBackend.dose.enums.DoseStatus;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.medication.Medication;
-import com.vitta.vittaBackend.medication.MedicationRepository;
 import com.vitta.vittaBackend.medication.MedicationService;
-import com.vitta.vittaBackend.medication.enums.MedicationStatus;
 import com.vitta.vittaBackend.treatment.dto.TreatmentDTORequest;
 import com.vitta.vittaBackend.treatment.dto.TreatmentDTOResponse;
+import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.dto.TreatmentUpdateDTORequest;
+import com.vitta.vittaBackend.treatment.dto.TreatmentValidation;
 import com.vitta.vittaBackend.treatment.enums.AlertType;
 import com.vitta.vittaBackend.treatment.enums.FrequencyType;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
@@ -42,19 +42,17 @@ public class TreatmentService {
 
     private static final Logger log = LoggerFactory.getLogger(TreatmentService.class);
 
+    static final LocalTime DEFAULT_FIRST_DOSE_TIME = LocalTime.of(8, 0);
     static final int MAX_DURATION_YEARS = 1;
     static final String NOT_FOUND = "Tratamento não encontrado.";
     static final String NOT_ACTIVE = "Este tratamento já foi encerrado e não pode ser alterado.";
     static final String TOO_LONG = "O tratamento pode durar no máximo 1 ano.";
-    static final String END_BEFORE_START = "A data de término não pode ser antes da data de início.";
     static final String NO_DOSES = "Com essas datas e horários nenhuma dose ficaria agendada. Confira a data de término e os horários.";
     static final String INTERVAL_FIELD_MISMATCH = "O intervalo e o horário da primeira dose só valem para tratamento \"a cada X horas\".";
     static final String TIMES_FIELD_MISMATCH = "Os horários só valem para tratamento de \"horários fixos\".";
-    static final String TIMES_REQUIRED = "Informe pelo menos um horário.";
 
     private final TreatmentRepository treatmentRepository;
     private final DoseRepository doseRepository;
-    private final MedicationRepository medicationRepository;
     private final MedicationService medicationService;
     private final UserRepository userRepository;
     private final DoseScheduler doseScheduler;
@@ -63,14 +61,12 @@ public class TreatmentService {
     public TreatmentService(
             TreatmentRepository treatmentRepository,
             DoseRepository doseRepository,
-            MedicationRepository medicationRepository,
             MedicationService medicationService,
             UserRepository userRepository,
             DoseScheduler doseScheduler,
             Clock clock) {
         this.treatmentRepository = treatmentRepository;
         this.doseRepository = doseRepository;
-        this.medicationRepository = medicationRepository;
         this.medicationService = medicationService;
         this.userRepository = userRepository;
         this.doseScheduler = doseScheduler;
@@ -96,8 +92,7 @@ public class TreatmentService {
      */
     @Transactional
     public TreatmentDTOResponse create(Integer userId, TreatmentDTORequest request) {
-        Medication medication = medicationRepository.findByIdAndUserIdAndStatus(request.medicationId(), userId, MedicationStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Medicamento não encontrado."));
+        Medication medication = medicationService.findActive(request.medicationId(), userId);
 
         Treatment treatment = new Treatment();
         treatment.setUser(userRepository.getReferenceById(userId));
@@ -156,7 +151,7 @@ public class TreatmentService {
 
         if (scheduleChanged) {
             if (treatment.getEndDate().isBefore(treatment.getStartDate())) {
-                throw new BusinessRuleException(END_BEFORE_START);
+                throw new BusinessRuleException(TreatmentValidation.END_BEFORE_START);
             }
             checkDuration(treatment);
             replaceFutureDoses(treatment, LocalDateTime.now(clock));
@@ -252,7 +247,7 @@ public class TreatmentService {
         if (request.times() != null) {
             List<LocalTime> times = normalize(request.times());
             if (times.isEmpty()) {
-                throw new BusinessRuleException(TIMES_REQUIRED);
+                throw new BusinessRuleException(TreatmentValidation.TIMES_REQUIRED);
             }
             if (!times.equals(treatment.getTimes())) {
                 treatment.setTimes(times);
@@ -296,7 +291,7 @@ public class TreatmentService {
 
     private static void applyFrequencyDefaults(Treatment treatment) {
         if (treatment.getFrequencyType() == FrequencyType.INTERVAL && treatment.getFirstDoseTime() == null) {
-            treatment.setFirstDoseTime(DoseScheduler.DEFAULT_FIRST_DOSE_TIME);
+            treatment.setFirstDoseTime(DEFAULT_FIRST_DOSE_TIME);
         }
     }
 
@@ -316,6 +311,11 @@ public class TreatmentService {
 
     private static String nameOrMedicationName(String name, Medication medication) {
         return name == null || name.isBlank() ? medication.getName() : name.trim();
+    }
+
+    /** Resumo para as respostas de dose e histórico. */
+    public TreatmentSummaryDTOResponse toSummary(Treatment treatment) {
+        return TreatmentSummaryDTOResponse.of(treatment, medicationService.toSummary(treatment.getMedication()));
     }
 
     private TreatmentDTOResponse toResponse(Treatment treatment) {

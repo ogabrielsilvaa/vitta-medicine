@@ -7,7 +7,7 @@ import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.security.Role;
 import com.vitta.vittaBackend.security.RoleRepository;
 import com.vitta.vittaBackend.security.enums.RoleName;
-import com.vitta.vittaBackend.storage.StorageService;
+import com.vitta.vittaBackend.storage.PhotoService;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
 import com.vitta.vittaBackend.user.dto.UserDTORequest;
 import com.vitta.vittaBackend.user.dto.UserDTOResponse;
@@ -36,22 +36,24 @@ public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
+    public static final String EMAIL_IN_USE = "Já existe uma conta com este e-mail.";
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final StorageService storageService;
+    private final PhotoService photoService;
     private final RefreshTokenService refreshTokenService;
 
     public UserService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            StorageService storageService,
+            PhotoService photoService,
             RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
-        this.storageService = storageService;
+        this.photoService = photoService;
         this.refreshTokenService = refreshTokenService;
     }
 
@@ -66,7 +68,7 @@ public class UserService {
 
         Optional<User> existing = userRepository.findByEmail(email);
         if (existing.isPresent() && existing.get().getStatus() == UserStatus.ACTIVE) {
-            throw new ConflictException("Já existe uma conta com este e-mail.");
+            throw new ConflictException(EMAIL_IN_USE);
         }
 
         User user = existing.orElseGet(() -> newCustomer(email));
@@ -131,57 +133,35 @@ public class UserService {
         log.info("[USUARIO] - Conta excluída | userId={}", userId);
     }
 
-    /**
-     * Envia a nova foto, salva o novo {@code public_id} e só então apaga a antiga do Cloudinary.
-     * Se salvar falhar, a foto recém-enviada é apagada; falha ao apagar a antiga só gera log.
-     */
     public UserDTOResponse updatePhoto(Integer userId, MultipartFile photo) {
         User user = findActive(userId);
-        String oldPublicId = user.getPhotoPublicId();
-
-        String newPublicId = storageService.uploadImage(photo, ImageFolder.USERS);
-        user.setPhotoPublicId(newPublicId);
-        try {
-            userRepository.save(user);
-        } catch (RuntimeException e) {
-            storageService.deleteImageQuietly(newPublicId);
-            throw e;
-        }
-
-        if (oldPublicId != null) {
-            storageService.deleteImageQuietly(oldPublicId);
-        }
+        photoService.replace(photo, ImageFolder.USERS, user.getPhotoPublicId(), publicId -> savePhoto(user, publicId));
         log.debug("[USUARIO] - Foto atualizada | userId={}", userId);
         return toResponse(user);
     }
 
-    /** Remove a foto e a apaga do Cloudinary. Sem foto, não faz nada. */
     public void removePhoto(Integer userId) {
         User user = findActive(userId);
-        String publicId = user.getPhotoPublicId();
-        if (publicId == null) {
-            return;
+        if (photoService.remove(user.getPhotoPublicId(), publicId -> savePhoto(user, publicId))) {
+            log.debug("[USUARIO] - Foto removida | userId={}", userId);
         }
-
-        user.setPhotoPublicId(null);
-        userRepository.save(user);
-        storageService.deleteImageQuietly(publicId);
-        log.debug("[USUARIO] - Foto removida | userId={}", userId);
     }
 
-    /** Monta a resposta gerando a URL assinada da foto a cada chamada (a URL nunca é guardada). */
+    private void savePhoto(User user, String publicId) {
+        user.setPhotoPublicId(publicId);
+        userRepository.save(user);
+    }
+
     public UserDTOResponse toResponse(User user) {
-        String photoUrl = user.getPhotoPublicId() != null
-                ? storageService.displayUrl(user.getPhotoPublicId())
-                : null;
-        return UserDTOResponse.of(user, photoUrl);
+        return UserDTOResponse.of(user, photoService.url(user.getPhotoPublicId()));
     }
 
     private static String normalizePhone(String phone) {
         return phone.replaceAll("\\D", "");
     }
 
-    private User findActive(Integer userId) {
+    /** @throws ResourceNotFoundException se a conta não existir ou estiver excluída */
+    public User findActive(Integer userId) {
         return userRepository.findByIdAndStatus(userId, UserStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
     }

@@ -1,7 +1,10 @@
 package com.vitta.vittaBackend.exception;
 
+import com.vitta.vittaBackend.dose.DoseService;
 import com.vitta.vittaBackend.errorlog.ErrorLogService;
 import com.vitta.vittaBackend.errorlog.enums.ErrorSource;
+import com.vitta.vittaBackend.medication.MedicationService;
+import com.vitta.vittaBackend.user.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -55,11 +58,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String constraint = ex.getCause() instanceof ConstraintViolationException cause ? cause.getConstraintName() : null;
         ProblemDetail problem = switch (constraint) {
             case "uk_users_email" ->
-                    ProblemDetails.of(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail.");
+                    ProblemDetails.of(HttpStatus.CONFLICT, UserService.EMAIL_IN_USE);
             case "uk_medications_user_active_name" ->
-                    ProblemDetails.of(HttpStatus.CONFLICT, "Você já tem um medicamento com este nome.");
+                    ProblemDetails.of(HttpStatus.CONFLICT, MedicationService.NAME_IN_USE);
             case "uk_dose_logs_dose" ->
-                    ProblemDetails.of(HttpStatus.UNPROCESSABLE_ENTITY, "Esta dose já foi marcada como tomada.");
+                    ProblemDetails.of(HttpStatus.UNPROCESSABLE_ENTITY, DoseService.ALREADY_TAKEN);
             case null, default -> null;
         };
         if (problem == null) {

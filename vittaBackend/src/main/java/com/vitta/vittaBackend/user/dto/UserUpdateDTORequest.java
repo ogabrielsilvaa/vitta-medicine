@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 public record UserUpdateDTORequest(
         @Schema(example = "Maria Aparecida da Silva")
         @Pattern(regexp = ValidationPatterns.NOT_BLANK, message = "O nome não pode ficar em branco.")
-        @Size(max = 100, message = "O nome pode ter no máximo 100 letras.")
+        @Size(max = UserValidation.NAME_MAX, message = UserValidation.NAME_SIZE)
         String name,
 
         @Schema(example = "(11) 91234-5678")

@@ -6,9 +6,10 @@ import com.vitta.vittaBackend.doselog.dto.DoseLogDTOResponse;
 import com.vitta.vittaBackend.exception.BusinessRuleException;
 import com.vitta.vittaBackend.exception.ResourceNotFoundException;
 import com.vitta.vittaBackend.medication.Medication;
-import com.vitta.vittaBackend.medication.MedicationService;
 import com.vitta.vittaBackend.shared.PeriodValidation;
 import com.vitta.vittaBackend.treatment.Treatment;
+import com.vitta.vittaBackend.treatment.TreatmentService;
+import com.vitta.vittaBackend.treatment.dto.TreatmentSummaryDTOResponse;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,14 +38,14 @@ class DoseLogServiceTest {
     private DoseLogRepository doseLogRepository;
 
     @Mock
-    private MedicationService medicationService;
+    private TreatmentService treatmentService;
 
     private DoseLogService doseLogService;
     private DoseLog log;
 
     @BeforeEach
     void setUp() {
-        doseLogService = new DoseLogService(doseLogRepository, medicationService);
+        doseLogService = new DoseLogService(doseLogRepository, treatmentService);
 
         User user = new User();
         user.setId(USER_ID);
@@ -85,6 +86,8 @@ class DoseLogServiceTest {
         LocalDate to = LocalDate.of(2026, 12, 31);
         when(doseLogRepository.findAllOfUserBetween(USER_ID, TreatmentStatus.VISIBLE, from.atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
                 .thenReturn(List.of(log));
+        Treatment treatment = log.getDose().getTreatment();
+        when(treatmentService.toSummary(treatment)).thenReturn(TreatmentSummaryDTOResponse.of(treatment, null));
 
         List<DoseLogDTOResponse> logs = doseLogService.list(USER_ID, from, to);
 

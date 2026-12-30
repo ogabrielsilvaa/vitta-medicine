@@ -8,6 +8,7 @@ import com.vitta.vittaBackend.medication.dto.MedicationSummaryDTOResponse;
 import com.vitta.vittaBackend.medication.dto.MedicationUpdateDTORequest;
 import com.vitta.vittaBackend.medication.enums.MedicationStatus;
 import com.vitta.vittaBackend.medication.enums.UnitOfMeasure;
+import com.vitta.vittaBackend.storage.PhotoService;
 import com.vitta.vittaBackend.storage.StorageService;
 import com.vitta.vittaBackend.storage.enums.ImageFolder;
 import com.vitta.vittaBackend.treatment.TreatmentRepository;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
@@ -49,7 +49,6 @@ class MedicationServiceTest {
     @Mock
     private StorageService storageService;
 
-    @InjectMocks
     private MedicationService medicationService;
 
     private User user;
@@ -57,6 +56,9 @@ class MedicationServiceTest {
 
     @BeforeEach
     void setUp() {
+        medicationService = new MedicationService(
+                medicationRepository, treatmentRepository, userRepository, new PhotoService(storageService));
+
         user = new User();
         user.setId(USER_ID);
 

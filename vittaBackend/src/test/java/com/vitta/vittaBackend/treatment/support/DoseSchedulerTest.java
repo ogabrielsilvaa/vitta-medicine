@@ -48,16 +48,6 @@ class DoseSchedulerTest {
     }
 
     @Test
-    @DisplayName("Intervalo sem horário da primeira dose usa 08:00")
-    void shouldUseDefaultFirstDoseTime() {
-        LocalDate day = LocalDate.of(2026, 12, 16);
-
-        List<LocalDateTime> doses = scheduler.schedule(interval(day, day, 12, null));
-
-        assertEquals(List.of(day.atTime(8, 0), day.atTime(20, 0)), doses);
-    }
-
-    @Test
     @DisplayName("Intervalo iniciado no passado: só doses de agora em diante, mantendo os horários do início")
     void shouldKeepIntervalPhaseWhenStartIsInThePast() {
         Treatment treatment = interval(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 15), 5, LocalTime.of(8, 0));
@@ -70,7 +60,7 @@ class DoseSchedulerTest {
     @Test
     @DisplayName("Intervalo de 168 horas gera uma dose por semana")
     void shouldScheduleWeeklyDoses() {
-        Treatment treatment = interval(LocalDate.of(2026, 12, 16), LocalDate.of(2027, 1, 5), 168, null);
+        Treatment treatment = interval(LocalDate.of(2026, 12, 16), LocalDate.of(2027, 1, 5), 168, LocalTime.of(8, 0));
 
         List<LocalDateTime> doses = scheduler.schedule(treatment);
 
@@ -108,7 +98,7 @@ class DoseSchedulerTest {
     @Test
     @DisplayName("Término no passado não gera doses")
     void shouldReturnEmptyWhenEndDateHasPassed() {
-        Treatment treatment = interval(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 14), 8, null);
+        Treatment treatment = interval(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 14), 8, LocalTime.of(8, 0));
 
         assertTrue(scheduler.schedule(treatment).isEmpty());
     }

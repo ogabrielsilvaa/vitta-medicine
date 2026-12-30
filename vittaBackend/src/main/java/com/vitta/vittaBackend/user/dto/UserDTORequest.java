@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 public record UserDTORequest(
         @Schema(example = "Maria Aparecida da Silva")
         @NotBlank(message = "O nome é obrigatório.")
-        @Size(max = 100, message = "O nome pode ter no máximo 100 letras.")
+        @Size(max = UserValidation.NAME_MAX, message = UserValidation.NAME_SIZE)
         String name,
 
         @Schema(example = "(11) 91234-5678")

@@ -2,6 +2,7 @@ package com.vitta.vittaBackend.auth;
 
 import com.vitta.vittaBackend.exception.SessionExpiredException;
 import com.vitta.vittaBackend.security.support.TokenProperties;
+import com.vitta.vittaBackend.shared.Sha256;
 import com.vitta.vittaBackend.user.User;
 import com.vitta.vittaBackend.user.enums.UserStatus;
 import org.slf4j.Logger;
@@ -9,14 +10,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 /**
@@ -61,7 +58,7 @@ public class RefreshTokenService {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setSessionId(sessionId);
-        refreshToken.setTokenHash(hash(rawToken));
+        refreshToken.setTokenHash(Sha256.hex(rawToken));
         refreshToken.setCreatedAt(now);
         refreshToken.setExpiresAt(now.plus(refreshTtl));
         refreshTokenRepository.save(refreshToken);
@@ -78,7 +75,7 @@ public class RefreshTokenService {
      */
     @Transactional(noRollbackFor = SessionExpiredException.class)
     public Rotation rotate(String rawToken) {
-        RefreshToken current = refreshTokenRepository.findByTokenHashWithUser(hash(rawToken)).orElse(null);
+        RefreshToken current = refreshTokenRepository.findByTokenHashWithUser(Sha256.hex(rawToken)).orElse(null);
         if (current == null) {
             throw refused("UNKNOWN_TOKEN", null);
         }
@@ -108,7 +105,7 @@ public class RefreshTokenService {
     /** Encerra a sessão do token (logout). Token desconhecido é ignorado. */
     @Transactional
     public void revokeSession(String rawToken) {
-        refreshTokenRepository.findByTokenHashWithUser(hash(rawToken))
+        refreshTokenRepository.findByTokenHashWithUser(Sha256.hex(rawToken))
                 .ifPresentOrElse(token -> {
                     refreshTokenRepository.revokeSession(token.getSessionId(), Instant.now());
                     log.info("[AUTENTICACAO] - Logout realizado | userId={} sessionId={}", token.getUser().getId(), token.getSessionId());
@@ -146,14 +143,5 @@ public class RefreshTokenService {
         byte[] bytes = new byte[32];
         secureRandom.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    static String hash(String rawToken) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(rawToken.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 indisponível", e);
-        }
     }
 }

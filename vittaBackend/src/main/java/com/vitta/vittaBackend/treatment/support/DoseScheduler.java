@@ -19,8 +19,6 @@ import java.util.List;
 @Component
 public class DoseScheduler {
 
-    public static final LocalTime DEFAULT_FIRST_DOSE_TIME = LocalTime.of(8, 0);
-
     private final Clock clock;
 
     public DoseScheduler(Clock clock) {
@@ -40,8 +38,7 @@ public class DoseScheduler {
     /** Conta os intervalos a partir da primeira dose do dia de início, para manter os horários ao gerar de novo. */
     private List<LocalDateTime> byInterval(Treatment treatment, LocalDateTime from, LocalDateTime endExclusive) {
         long step = treatment.getIntervalHours();
-        LocalTime firstDose = treatment.getFirstDoseTime() != null ? treatment.getFirstDoseTime() : DEFAULT_FIRST_DOSE_TIME;
-        LocalDateTime next = treatment.getStartDate().atTime(firstDose);
+        LocalDateTime next = treatment.getStartDate().atTime(treatment.getFirstDoseTime());
 
         if (next.isBefore(from)) {
             long elapsedHours = Duration.between(next, from).toHours();

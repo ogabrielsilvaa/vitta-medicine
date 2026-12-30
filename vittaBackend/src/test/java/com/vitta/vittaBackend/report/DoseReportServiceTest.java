@@ -15,8 +15,7 @@ import com.vitta.vittaBackend.treatment.TreatmentRepository;
 import com.vitta.vittaBackend.treatment.enums.FrequencyType;
 import com.vitta.vittaBackend.treatment.enums.TreatmentStatus;
 import com.vitta.vittaBackend.user.User;
-import com.vitta.vittaBackend.user.UserRepository;
-import com.vitta.vittaBackend.user.enums.UserStatus;
+import com.vitta.vittaBackend.user.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,7 +28,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Optional;
 
 import static com.vitta.vittaBackend.shared.TestClock.CLOCK;
 import static com.vitta.vittaBackend.shared.TestClock.NOW;
@@ -50,7 +48,7 @@ class DoseReportServiceTest {
     private TreatmentRepository treatmentRepository;
 
     @Mock
-    private UserRepository userRepository;
+    private UserService userService;
 
     @Mock
     private DoseReportPdfRenderer renderer;
@@ -63,7 +61,7 @@ class DoseReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DoseReportService(doseRepository, treatmentRepository, userRepository, renderer, CLOCK);
+        service = new DoseReportService(doseRepository, treatmentRepository, userService, renderer, CLOCK);
 
         user = new User();
         user.setId(USER_ID);
@@ -115,7 +113,7 @@ class DoseReportServiceTest {
     }
 
     private void givenUserAndDoses(List<Dose> doses) {
-        when(userRepository.findByIdAndStatus(USER_ID, UserStatus.ACTIVE)).thenReturn(Optional.of(user));
+        when(userService.findActive(USER_ID)).thenReturn(user);
         when(doseRepository.findAllOfUserBetween(USER_ID, TreatmentStatus.VISIBLE, FROM.atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
                 .thenReturn(doses);
     }
@@ -220,7 +218,7 @@ class DoseReportServiceTest {
                 () -> service.generatePdf(USER_ID, FROM, LocalDate.of(2027, 2, 1)));
 
         assertEquals(PeriodValidation.TOO_LONG, ex.getMessage());
-        verifyNoInteractions(doseRepository, userRepository, renderer);
+        verifyNoInteractions(doseRepository, userService, renderer);
     }
 
     @Test
