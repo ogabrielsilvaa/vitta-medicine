@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -62,7 +62,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case "uk_medications_user_active_name" ->
                     ProblemDetails.of(HttpStatus.CONFLICT, MedicationService.NAME_IN_USE);
             case "uk_dose_logs_dose" ->
-                    ProblemDetails.of(HttpStatus.UNPROCESSABLE_ENTITY, DoseService.ALREADY_TAKEN);
+                    ProblemDetails.of(HttpStatus.UNPROCESSABLE_CONTENT, DoseService.ALREADY_TAKEN);
             case null, default -> null;
         };
         if (problem == null) {

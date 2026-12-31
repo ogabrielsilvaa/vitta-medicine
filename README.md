@@ -42,7 +42,7 @@ Fluxo central: `Medicamento → Tratamento → (gera) Doses → (tomar) Históri
 
 | Camada | Stack |
 | :--- | :--- |
-| **Backend** (`vittaBackend/`) | Java 21, Spring Boot 3.5, Spring Security + JWT, Spring Data JPA, PostgreSQL 17, SpringDoc (Swagger), Cloudinary, OpenPDF, Maven |
+| **Backend** (`vittaBackend/`) | Java 21, Spring Boot 4.2, Spring Security + JWT, Spring Data JPA, PostgreSQL 17, SpringDoc (Swagger), Cloudinary, OpenPDF, Maven |
 | **Mobile** (`vittaFrontend/`) | React Native 0.81, Expo SDK 54, TypeScript, Expo Router, Axios, expo-notifications |
 | **Infra** | Docker (PostgreSQL local e imagem da API), EAS Build |
 
