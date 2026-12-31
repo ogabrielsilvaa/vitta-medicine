@@ -62,7 +62,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void deveRetornar422ParaRegraDeNegocio() throws Exception {
         mockMvc.perform(get("/fake/business"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Esta dose já foi marcada como tomada."));
     }
 
@@ -102,7 +102,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void deveRetornar413ParaArquivoGrandeDemais() throws Exception {
         mockMvc.perform(get("/fake/too-large"))
-                .andExpect(status().isPayloadTooLarge())
+                .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.detail").value("O arquivo enviado é grande demais."));
     }
 

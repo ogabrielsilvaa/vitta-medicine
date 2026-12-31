@@ -53,49 +53,49 @@ public final class ApiErrorResponses {
         components.addSchemas(PROBLEM_SCHEMA, problemSchema());
 
         add(components, BAD_REQUEST, "Requisição incompleta (ex.: a parte `photo` não foi enviada).",
-                problem(400, "Dados inválidos", "Algum dado enviado é inválido. Confira as informações e tente novamente.", "/api/users/me/photo", null));
+                problem(400, "Dados inválidos", "Algum dado enviado é inválido. Confira as informações e tente novamente.", null));
         add(components, VALIDATION, "Dados inválidos. O campo `errors` traz a mensagem de cada campo.",
-                problem(400, "Dados inválidos", "Alguns dados estão inválidos. Confira os campos e tente novamente.", "/api/users",
+                problem(400, "Dados inválidos", "Alguns dados estão inválidos. Confira os campos e tente novamente.",
                         Map.of("phone", "Informe o telefone com DDD, por exemplo (11) 91234-5678.")));
         add(components, UNAUTHORIZED, "Token ausente, inválido ou expirado, sessão encerrada (logout, troca de senha) ou conta excluída.",
-                problem(401, "Não autenticado", "Sua sessão expirou ou você não está conectado. Entre na sua conta novamente.", "/api/users/me", null));
+                problem(401, "Não autenticado", "Sua sessão expirou ou você não está conectado. Entre na sua conta novamente.", null));
         add(components, INVALID_CREDENTIALS, "E-mail ou senha incorretos, ou conta excluída.",
-                problem(401, "Não autenticado", "E-mail ou senha incorretos.", "/api/auth/login", null));
+                problem(401, "Não autenticado", "E-mail ou senha incorretos.", null));
         add(components, SESSION_EXPIRED, "Refresh token inexistente, vencido, já usado ou de sessão encerrada, ou conta excluída. O app deve voltar para o login.",
-                problem(401, "Não autenticado", "Sua sessão expirou. Entre na sua conta novamente.", "/api/auth/refresh", null));
+                problem(401, "Não autenticado", "Sua sessão expirou. Entre na sua conta novamente.", null));
         add(components, EMAIL_IN_USE, "Já existe uma conta ativa com este e-mail.",
-                problem(409, "Conflito", "Já existe uma conta com este e-mail.", "/api/users", null));
+                problem(409, "Conflito", "Já existe uma conta com este e-mail.", null));
         add(components, WRONG_CURRENT_PASSWORD, "A senha atual informada não confere.",
-                problem(422, "Operação não permitida", "A senha atual está incorreta.", "/api/users/me/password", null));
+                problem(422, "Operação não permitida", "A senha atual está incorreta.", null));
         add(components, MEDICATION_NOT_FOUND, "O medicamento não existe, foi excluído ou é de outro usuário.",
-                problem(404, "Não encontrado", "Medicamento não encontrado.", "/api/medications/1", null));
+                problem(404, "Não encontrado", "Medicamento não encontrado.", null));
         add(components, MEDICATION_NAME_IN_USE, "Já existe outro medicamento ativo do usuário com este nome (sem diferenciar maiúsculas).",
-                problem(409, "Conflito", "Você já tem um medicamento com este nome.", "/api/medications", null));
+                problem(409, "Conflito", "Você já tem um medicamento com este nome.", null));
         add(components, MEDICATION_IN_ACTIVE_TREATMENT, "O medicamento está em um tratamento ativo.",
-                problem(409, "Conflito", "Este medicamento está em um tratamento ativo. Encerre ou exclua o tratamento antes de excluir o medicamento.", "/api/medications/1", null));
+                problem(409, "Conflito", "Este medicamento está em um tratamento ativo. Encerre ou exclua o tratamento antes de excluir o medicamento.", null));
         add(components, TREATMENT_NOT_FOUND, "O tratamento não existe, foi excluído ou é de outro usuário.",
-                problem(404, "Não encontrado", "Tratamento não encontrado.", "/api/treatments/1", null));
+                problem(404, "Não encontrado", "Tratamento não encontrado.", null));
         add(components, TREATMENT_NOT_ACTIVE, "O tratamento já foi encerrado.",
-                problem(422, "Operação não permitida", "Este tratamento já foi encerrado e não pode ser alterado.", "/api/treatments/1/complete", null));
+                problem(422, "Operação não permitida", "Este tratamento já foi encerrado e não pode ser alterado.", null));
         add(components, TREATMENT_SCHEDULE, "Duração acima de 1 ano, ou nenhuma dose ficaria agendada (ex.: término no passado).",
-                problem(422, "Operação não permitida", "O tratamento pode durar no máximo 1 ano.", "/api/treatments", null));
+                problem(422, "Operação não permitida", "O tratamento pode durar no máximo 1 ano.", null));
         add(components, TREATMENT_UPDATE_REJECTED, "Tratamento já encerrado; término antes do início; duração acima de 1 ano; "
                         + "nenhuma dose ficaria agendada; ou intervalo/horários que não combinam com a frequência do tratamento.",
-                problem(422, "Operação não permitida", "Os horários só valem para tratamento de \"horários fixos\".", "/api/treatments/1", null));
+                problem(422, "Operação não permitida", "Os horários só valem para tratamento de \"horários fixos\".", null));
         add(components, DOSE_NOT_FOUND, "A dose não existe, é de um tratamento excluído ou é de outro usuário.",
-                problem(404, "Não encontrado", "Dose não encontrada.", "/api/doses/1", null));
+                problem(404, "Não encontrado", "Dose não encontrada.", null));
         add(components, PERIOD, "A data final é antes da inicial, ou o período passa de 62 dias.",
-                problem(422, "Operação não permitida", "Escolha um período de até 62 dias.", "/api/doses", null));
+                problem(422, "Operação não permitida", "Escolha um período de até 62 dias.", null));
         add(components, DOSE_TAKE_REJECTED, "A dose já foi tomada, ou faltam mais de 2 horas para o horário dela.",
-                problem(422, "Operação não permitida", "Esta dose já foi marcada como tomada.", "/api/doses/1/take", null));
+                problem(422, "Operação não permitida", "Esta dose já foi marcada como tomada.", null));
         add(components, DOSE_LOG_NOT_FOUND, "O registro não existe, é de um tratamento excluído ou é de outro usuário.",
-                problem(404, "Não encontrado", "Registro de dose tomada não encontrado.", "/api/dose-logs/1", null));
+                problem(404, "Não encontrado", "Registro de dose tomada não encontrado.", null));
         add(components, PHOTO_MISSING, "O arquivo enviado está vazio.",
-                problem(422, "Operação não permitida", "Nenhuma foto foi enviada.", "/api/users/me/photo", null));
+                problem(422, "Operação não permitida", "Nenhuma foto foi enviada.", null));
         add(components, PHOTO_TOO_LARGE, "Foto acima de 5 MB.",
-                problem(413, "Arquivo muito grande", "O arquivo enviado é grande demais.", "/api/users/me/photo", null));
+                problem(413, "Arquivo muito grande", "O arquivo enviado é grande demais.", null));
         add(components, PHOTO_UNSUPPORTED, "O arquivo não é JPG, PNG nem WebP.",
-                problem(415, "Formato não suportado", "Envie uma foto no formato JPG, PNG ou WebP.", "/api/users/me/photo", null));
+                problem(415, "Formato não suportado", "Envie uma foto no formato JPG, PNG ou WebP.", null));
     }
 
     private static void add(Components components, String ref, String description, Map<String, Object> example) {
@@ -107,13 +107,11 @@ public final class ApiErrorResponses {
                 .content(new Content().addMediaType(PROBLEM_JSON, mediaType)));
     }
 
-    private static Map<String, Object> problem(int status, String title, String detail, String instance, Map<String, String> errors) {
+    private static Map<String, Object> problem(int status, String title, String detail, Map<String, String> errors) {
         Map<String, Object> example = new LinkedHashMap<>();
-        example.put("type", "about:blank");
         example.put("title", title);
         example.put("status", status);
         example.put("detail", detail);
-        example.put("instance", instance);
         if (errors != null) {
             example.put("errors", errors);
         }
@@ -123,11 +121,9 @@ public final class ApiErrorResponses {
     private static Schema<?> problemSchema() {
         return new ObjectSchema()
                 .description("Erro no formato RFC 7807. O app deve mostrar o `detail` ao usuário.")
-                .addProperty("type", new StringSchema().example("about:blank"))
                 .addProperty("title", new StringSchema().example("Dados inválidos"))
                 .addProperty("status", new IntegerSchema().example(400))
                 .addProperty("detail", new StringSchema().example("Alguns dados estão inválidos. Confira os campos e tente novamente."))
-                .addProperty("instance", new StringSchema().example("/api/users"))
                 .addProperty("errors", new MapSchema()
                         .additionalProperties(new StringSchema())
                         .description("Só nos erros de validação: mensagem por campo."));
